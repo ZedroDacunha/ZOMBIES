@@ -29,3 +29,6 @@ jobs:
           test-dir: "res://test"
           # result XML file used to read/store test results
           result-output-file: "test_results.xml"
+          # the action's default download host (downloads.tuxfamily.org) no longer
+          # serves Godot binaries, so download from the official GitHub release
+          custom-godot-dl-url: "https://github.com/godotengine/godot/releases/download/4.0.3-stable/Godot_v4.0.3-stable_linux.x86_64.zip"
