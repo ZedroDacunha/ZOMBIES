@@ -14,7 +14,7 @@ jobs:
         uses: croconut/godot-tester@v5.2
         with:
           # required: the Godot version to test against (match your project.godot)
-          version: "4.3"
+          version: "4.0.3"
           # the type of release of Godot to use (stable, rc2, beta3, ...)
           release_type: "stable"
           # folder containing your project.godot, relative to repo root
