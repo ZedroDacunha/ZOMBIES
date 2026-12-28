@@ -1,0 +1,34 @@
+name: Godot testing
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run GUT tests
+        uses: croconut/godot-tester@v5.2
+        with:
+          # required: the Godot version to test against (match your project.godot)
+          version: "4.0.3"
+          # the type of release of Godot to use (stable, rc2, beta3, ...)
+          release_type: "stable"
+          # folder containing your project.godot, relative to repo root
+          path: "./"
+          # how long to spend importing assets before tests run (minutes)
+          import-time: "15"
+          # how long tests can run before timing out (seconds)
+          test-timeout: "300"
+          # ratio of tests that must pass for the action to pass (0.99 = 99%)
+          minimum-pass: "0.99"
+          # directory containing your GUT tests
+          test-dir: "res://test"
+          # result XML file used to read/store test results
+          result-output-file: "test_results.xml"
+          # the action's default download host (downloads.tuxfamily.org) no longer
+          # serves Godot binaries, so download from the official GitHub release
+          custom-godot-dl-url: "https://github.com/godotengine/godot/releases/download/4.0.3-stable/Godot_v4.0.3-stable_linux.x86_64.zip"
