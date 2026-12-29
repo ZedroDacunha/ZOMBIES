@@ -23,7 +23,7 @@ func set_seed(seed: int) -> void:
 
 ## Gera um novo UUID v4 em formato string (8-4-4-4-12 hex).
 func generate() -> String:
-	var bytes: Array = []
+	var bytes: PackedByteArray = PackedByteArray()
 	for i in 16:
 		bytes.append(_rng.randi() & 0xFF)
 	# Seta versão (4) e variant bits (10xx) conforme RFC 4122.
@@ -32,16 +32,16 @@ func generate() -> String:
 	return _format_uuid(bytes)
 
 ## Formata 16 bytes em string UUID 8-4-4-4-12.
-func _format_uuid(bytes: Array) -> String:
-	var hex_chars: Array = []
+func _format_uuid(bytes: PackedByteArray) -> String:
+	var hex: String = ""
 	for byte in bytes:
-		hex_chars.append("%02x" % byte)
+		hex += "%02x" % byte
 	return "%s-%s-%s-%s-%s" % [
-		hex_chars.slice(0, 4).join(""),
-		hex_chars.slice(4, 8).join(""),
-		hex_chars.slice(8, 12).join(""),
-		hex_chars.slice(12, 16).join(""),
-		hex_chars.slice(16, 32).join(""),
+		hex.slice(0, 8),
+		hex.slice(8, 12),
+		hex.slice(12, 16),
+		hex.slice(16, 20),
+		hex.slice(20, 32),
 	]
 
 ## Validação básica de formato de UUID v4.
