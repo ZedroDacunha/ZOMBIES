@@ -10,6 +10,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Download Godot
+        run: |
+          URL="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          curl -L "$URL" -o godot.zip
+          unzip godot.zip -d godot_bin
+          chmod +x godot_bin/*
+
+      - name: Import project and capture diagnostics
+        run: |
+          ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path . 2>&1 | tee godot_import.log
+
+      - name: Upload import diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-import-log
+          path: godot_import.log
+
+      - name: Upload .godot class cache
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-class-cache
+          path: .godot/global_script_class_cache.cfg
+
       - name: Run GUT tests
         uses: croconut/godot-tester@v5.2
         with:
