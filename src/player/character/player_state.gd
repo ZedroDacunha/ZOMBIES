@@ -1,0 +1,87 @@
+## PlayerState — estado mutável do jogador (camada Simulação/Model).
+##
+## Armazena a posição, rotação e os status vitais do jogador. É um
+## Resource puro: não tem lógica de movimento nem referência a câmera,
+## animação ou UI. O PlayerSystem é que opera sobre este estado via
+## comandos e eventos — mantendo a separação Model/View do PLAN.
+##
+## Contrato:
+## - Entradas: comandos via PlayerSystem (mover, dano, repouso, consumo)
+## - Saídas: estado atual acessível para sistemas e apresentação
+## - Eventos: emitidos via EventBus (canal PLAYER) pelo PlayerSystem
+class_name PlayerState
+extends Resource
+
+## Posição atual do jogador no mundo (em metros, plano XZ).
+@export var position: Vector2 = Vector2.ZERO
+
+## Rotação do corpo em radianos (0 = olhando para +X).
+@export var rotation: float = 0.0
+
+## Vida (0.0 = morto, 100.0 = pleno).
+@export var health: float = 100.0
+
+## Estamina (0.0 = exausto, 100.0 = pleno).
+@export var stamina: float = 100.0
+
+## Fome (0.0 = saciado, 100.0 = fome extrema).
+@export var hunger: float = 0.0
+
+## Sede (0.0 = saciado, 100.0 = sede extrema).
+@export var thirst: float = 0.0
+
+## Velocidade de movimento atual (m/s). 0 quando parado.
+@export var speed: float = 0.0
+
+## True se o jogador está vivo.
+func is_alive() -> bool:
+	return health > 0.0
+
+## Aplica dano à vida. Retorna a vida resultante (não negativa).
+func take_damage(amount: float) -> float:
+	health = maxf(health - amount, 0.0)
+	return health
+
+## Restaura vida. Retorna a vida resultante (não acima do máximo).
+func heal(amount: float) -> float:
+	var max_health: float = 100.0
+	health = minf(health + amount, max_health)
+	return health
+
+## Consume estamina. Retorna false se não houver estamina suficiente.
+func consume_stamina(amount: float) -> bool:
+	if stamina < amount:
+		return false
+	stamina = maxf(stamina - amount, 0.0)
+	return true
+
+## Restaura estamina. Retorna a estamina resultante (não acima do máximo).
+func restore_stamina(amount: float) -> float:
+	var max_stamina: float = 100.0
+	stamina = minf(stamina + amount, max_stamina)
+	return stamina
+
+## Consume fome (ao comer). Retorna o nível de fome resultante.
+func consume_hunger(amount: float) -> float:
+	hunger = maxf(hunger - amount, 0.0)
+	return hunger
+
+## Consume sede (ao beber). Retorna o nível de sede resultante.
+func consume_thirst(amount: float) -> float:
+	thirst = maxf(thirst - amount, 0.0)
+	return thirst
+
+## Aumenta fome e sede (passa o tempo sem comer/beber).
+func pass_time(hunger_rate: float, thirst_rate: float) -> void:
+	hunger = minf(hunger + hunger_rate, 100.0)
+	thirst = minf(thirst + thirst_rate, 100.0)
+
+## Reseta o estado para valores iniciais (usado em novo jogo/save).
+func reset() -> void:
+	position = Vector2.ZERO
+	rotation = 0.0
+	health = 100.0
+	stamina = 100.0
+	hunger = 0.0
+	thirst = 0.0
+	speed = 0.0
