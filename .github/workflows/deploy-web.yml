@@ -34,30 +34,36 @@ jobs:
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path .
 
       - name: Export Web
-        id: export
         run: |
           set -o pipefail
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
             --export-release "Web" web/index.html 2>&1 | tee /tmp/export.log
+          # Não falha o job aqui — o passo seguinte verifica o resultado
 
-      - name: Report export failure
-        if: steps.export.outcome == 'failure'
+      - name: Report export status
         run: |
-          echo "### Export Web falhou" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          cat /tmp/export.log >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          gh issue create --title "Export Web falhou no deploy" --body "Erro da exportação Web:\n\n\`\`\`\n$(cat /tmp/export.log)\n\`\`\`"
+          if [ -f web/index.html ]; then
+            echo "Export Web OK"
+            echo "### Export Web OK" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "Export Web FALHOU — log abaixo"
+            echo "### Export Web falhou" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            cat /tmp/export.log >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            gh issue create --title "Export Web falhou no deploy" --body "Erro da exportação Web:\n\n\`\`\`\n$(cat /tmp/export.log)\n\`\`\`"
+            exit 1
+          fi
 
       - name: Upload Pages artifact
-        if: steps.export.outcome == 'success'
+        if: success()
         uses: actions/upload-pages-artifact@v3
         with:
           path: web
 
   deploy:
     needs: export
-    if: needs.export.outcome == 'success'
+    if: success()
     runs-on: ubuntu-latest
     environment:
       name: github-pages
