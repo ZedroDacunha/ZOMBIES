@@ -16,7 +16,7 @@ func test_generate_returns_valid_uuid_format() -> void:
 
 func test_generated_uuid_has_version_nibble_4() -> void:
 	var uuid: String = manager.generate()
-	var parts: Array = uuid.split("-")
+	var parts: PackedStringArray = uuid.split("-")
 	assert_eq(parts[2].char_at(0), "4")
 
 func test_generate_is_unique_across_calls() -> void:

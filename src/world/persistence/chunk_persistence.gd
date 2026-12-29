@@ -57,7 +57,8 @@ func load_chunk(chunk_id: String) -> ChunkState:
 	var parsed: Variant = JSON.parse_string(text)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return result
-	var state_dict: Dictionary = parsed.get("state", {})
+	var data_dict: Dictionary = parsed
+	var state_dict: Dictionary = data_dict.get("state", {})
 	if typeof(state_dict) == TYPE_DICTIONARY:
 		result.state = state_dict
 	return result

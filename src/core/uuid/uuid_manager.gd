@@ -48,7 +48,7 @@ func _format_uuid(bytes: Array) -> String:
 func is_valid_uuid(uuid: String) -> bool:
 	if uuid.length() != 36:
 		return false
-	var parts: Array = uuid.split("-")
+	var parts: PackedStringArray = uuid.split("-")
 	if parts.size() != 5:
 		return false
 	if parts[0].length() != 8 or parts[1].length() != 4 or parts[2].length() != 4:
