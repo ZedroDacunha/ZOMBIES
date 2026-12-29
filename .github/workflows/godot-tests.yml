@@ -19,22 +19,13 @@ jobs:
 
       - name: Import project
         run: |
-          ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path . 2>&1 | tee godot_import.log
+          ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path . 2>&1
 
-      - name: List registered classes
+      - name: Run GUT tests
         run: |
-          printf 'extends SceneTree\nfunc _init():\n\tvar classes = Engine.get_script_class_list()\n\tprint("=== REGISTERED CLASSES ===")\n\tfor c in classes:\n\t\tprint(c)\n\tprint("=== END REGISTERED CLASSES ===")\n\tquit()\n' > /tmp/list_classes.gd
-          ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --script /tmp/list_classes.gd --path . 2>&1 | tee classes_list.txt
-
-      - name: Run GUT tests directly
-        run: |
-          ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s res://addons/gut/gut_cmdln.gd -gdir=res://test -gexit -glog=3 2>&1 | tee gut_output.txt
-
-      - name: Commit diagnostics
-        if: always()
-        run: |
-          git config user.email "ci@github.com"
-          git config user.name "CI"
-          git add godot_import.log classes_list.txt gut_output.txt 2>/dev/null || true
-          git commit -m "ci: diagnostic output" 2>/dev/null || echo "No changes to commit"
-          git push 2>/dev/null || echo "Push skipped"
+          set -o pipefail
+          ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
+            -s res://addons/gut/gut_cmdln.gd \
+            -gdir=res://test \
+            -gexit \
+            -glog=3 2>&1
