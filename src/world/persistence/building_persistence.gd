@@ -37,13 +37,15 @@ var modifications: Dictionary = {}
 
 ## Inicializa o sistema com os componentes necessários.
 ## persistence: ChunkPersistence, uuids: UuidManager,
-## building: ID do edifício, chunk: ID do chunk para persistência.
-func setup(persistence: ChunkPersistence, uuids: UuidManager, building: String, chunk: String = "") -> void:
+## building: ID do edifício, chunk: ID do chunk para persistência,
+## uuid: UUID estável opcional (ex: derivado do building_id). Se vazio,
+## um UUID aleatório é gerado.
+func setup(persistence: ChunkPersistence, uuids: UuidManager, building: String, chunk: String = "", uuid: String = "") -> void:
 	chunk_persistence = persistence
 	uuid_manager = uuids
 	building_id = building
 	chunk_id = chunk if not chunk.is_empty() else building
-	building_uuid = uuids.generate()
+	building_uuid = uuid if not uuid.is_empty() else uuids.generate()
 
 ## Registra um elemento destrutível no edifício com um estado inicial.
 ## element_type: tipo do elemento (ex: "porta", "janela", "barricada").

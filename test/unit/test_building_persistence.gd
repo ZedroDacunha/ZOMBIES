@@ -29,6 +29,13 @@ func test_setup_assigns_building_uuid() -> void:
 	assert_false(persistence.building_uuid.is_empty())
 	assert_eq(persistence.building_id, "casa_fronteiriça_01")
 
+func test_setup_accepts_stable_uuid() -> void:
+	# Passar um UUID estável faz o sistema usá-lo (essencial para save/load)
+	var p: BuildingPersistence = BuildingPersistence.new()
+	p.setup(chunk_persistence, uuid_manager, "casa_X", "chunk_X", "stable-uuid-123")
+	assert_eq(p.building_uuid, "stable-uuid-123")
+	assert_eq(p.chunk_id, "chunk_X")
+
 func test_register_element_returns_uuid() -> void:
 	var uuid: String = persistence.register_element("porta", {"broken": false})
 	assert_false(uuid.is_empty())
