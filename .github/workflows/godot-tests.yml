@@ -39,29 +39,16 @@ jobs:
           result-output-file: "test_results.xml"
           custom-godot-dl-url: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
 
-      - name: Post diagnostics as PR comment
+      - name: Upload diagnostics as gist
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          BRANCH="${{ github.ref_name }}"
-          PR_NUMBER=$(gh pr list --state open --head "$GITHUB_REPOSITORY_OWNER:$BRANCH" --json number --jq '.[0].number')
-          if [ -z "$PR_NUMBER" ]; then
-            echo "No open PR for branch $BRANCH, skipping comment"
-            exit 0
-          fi
-          BODY=$(cat <<BODY
-          ## 🧪 CI Diagnostics
-
-          ### 📋 Godot Import Log
-          \`\`\`
-          $(cat godot_import.log 2>/dev/null | head -200 || echo "(not found)")
-          \`\`\`
-
-          ### 🏷️ Registered Classes
-          \`\`\`
-          $(cat classes_list.txt 2>/dev/null | head -100 || echo "(not found)")
-          \`\`\`
-          BODY
-          )
-          echo "$BODY" | gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+          {
+            echo "## Godot Import Log"
+            cat godot_import.log 2>/dev/null | head -200 || echo "(not found)"
+            echo ""
+            echo "## Registered Classes"
+            cat classes_list.txt 2>/dev/null | head -100 || echo "(not found)"
+          } > /tmp/diag.txt
+          gh gist create --file diag.txt --description "CI diagnostics for ${{ github.sha }}" 2>&1 || true
