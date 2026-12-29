@@ -43,8 +43,11 @@ jobs:
             "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz" 2>&1 | tee /tmp/install.log
           echo "=== Conteúdo do .tpz (entradas web) ===" >> /tmp/install.log
           unzip -l templates.tpz | grep -i web >> /tmp/install.log 2>&1
-          # Extrai todos os web (qualquer caminho) e coloca na raiz dos templates
-          unzip -o templates.tpz "*web*" -d "$TEMPLATES_DIR" >> /tmp/install.log 2>&1
+          # O .tpz tem os arquivos dentro de templates/. Extraímos
+          # os web_nothreads e movemos para a raiz dos templates, que
+          # é onde o Godot procura (4.7.2.stable/web_nothreads_*.zip).
+          unzip -o templates.tpz "templates/web_nothreads_*.zip" -d /tmp/tp >> /tmp/install.log 2>&1
+          mv /tmp/tp/templates/web_nothreads_*.zip "$TEMPLATES_DIR/"
           echo "=== Pasta de templates após extração ===" >> /tmp/install.log
           ls -la "$TEMPLATES_DIR" >> /tmp/install.log 2>&1
           find "$TEMPLATES_DIR" -name "web_nothreads*" >> /tmp/install.log 2>&1
