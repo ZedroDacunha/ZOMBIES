@@ -41,6 +41,8 @@ jobs:
 
       - name: Post diagnostics as PR comment
         if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           BRANCH="${{ github.ref_name }}"
           PR_NUMBER=$(gh pr list --state open --head "$GITHUB_REPOSITORY_OWNER:$BRANCH" --json number --jq '.[0].number')
@@ -48,16 +50,18 @@ jobs:
             echo "No open PR for branch $BRANCH, skipping comment"
             exit 0
           fi
-          {
-            echo "## 🧪 CI Diagnostics"
-            echo ""
-            echo "### 📋 Godot Import Log"
-            echo '```'
-            cat godot_import.log 2>/dev/null | head -200 || echo "(not found)"
-            echo '```'
-            echo ""
-            echo "### 🏷️ Registered Classes"
-            echo '```'
-            cat classes_list.txt 2>/dev/null | head -100 || echo "(not found)"
-            echo '```'
-          } | gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+          BODY=$(cat <<BODY
+          ## 🧪 CI Diagnostics
+
+          ### 📋 Godot Import Log
+          \`\`\`
+          $(cat godot_import.log 2>/dev/null | head -200 || echo "(not found)")
+          \`\`\`
+
+          ### 🏷️ Registered Classes
+          \`\`\`
+          $(cat classes_list.txt 2>/dev/null | head -100 || echo "(not found)")
+          \`\`\`
+          BODY
+          )
+          echo "$BODY" | gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
