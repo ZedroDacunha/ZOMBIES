@@ -1,0 +1,129 @@
+## Testes da HouseTestScene — cena de teste jogável da casa procedural.
+##
+## Validação da montagem prática: casa procedural (HouseSystem +
+## HouseMeshBuilder), jogador 3D (CharacterBody3D + colisão) e câmera
+## (CameraRig). Verifica que todos os sistemas da Fase 1 se integram
+## sem quebrar e que a cena é montada corretamente.
+##
+## Nota: testa a montagem lógica (instâncias, conexões, estrutura),
+## não o render visível — GUT roda headless.
+extends "res://addons/gut/test.gd"
+
+var scene: HouseTestScene
+
+func before_each() -> void:
+	scene = HouseTestScene.new()
+	scene.house_seed = 42
+	scene.building_id = "casa_teste_01"
+	scene.player_start = Vector2(6.0, 7.0)
+	scene._ready()
+
+func after_each() -> void:
+	if scene != null and is_instance_valid(scene):
+		scene.queue_free()
+	scene = null
+	# Limpa saves de teste
+	var dir := DirAccess.open("user://test_house_scene")
+	if dir != null:
+		dir.remove_tree("user://test_house_scene")
+
+func test_scene_is_node3d() -> void:
+	assert_is_inst(scene, Node3D)
+
+func test_house_system_created() -> void:
+	assert_is_inst(scene.house_system, HouseSystem)
+
+func test_player_system_created() -> void:
+	assert_is_inst(scene.player_system, PlayerSystem)
+
+func test_camera_rig_created() -> void:
+	assert_is_inst(scene.camera_rig, CameraRig)
+
+func test_house_node_built() -> void:
+	assert_is_inst(scene.house_node, Node3D)
+	assert_false(scene.house_node.get_children().is_empty())
+
+func test_house_state_generated() -> void:
+	assert_is_inst(scene.house_state, HouseState)
+	assert_true(scene.house_state.is_plan_generated())
+
+func test_player_body_created() -> void:
+	assert_is_inst(scene.player_body, CharacterBody3D)
+
+func test_player_body_has_collision() -> void:
+	var has_collision: bool = false
+	for child in scene.player_body.get_children():
+		if child is CollisionShape3D:
+			has_collision = true
+			break
+	assert_true(has_collision)
+
+func test_player_body_positioned_at_start() -> void:
+	# Posição inicial do jogador (plano XZ → Vector3)
+	assert_eq(scene.player_body.position.x, 6.0)
+	assert_eq(scene.player_body.position.z, 7.0)
+
+func test_camera_created_and_current() -> void:
+	assert_is_inst(scene.cam, Camera3D)
+	# A câmera é a atual da cena
+	assert_true(scene.cam.is_current())
+
+func test_house_has_doors_as_children() -> void:
+	# A casa procedural tem elementos de portas como filhos
+	var has_door: bool = false
+	for child in scene.house_node.get_children():
+		if child.name.begins_with("Door_"):
+			has_door = true
+			break
+	assert_true(has_door)
+
+func test_house_has_anchors_as_markers() -> void:
+	var has_anchor: bool = false
+	for child in scene.house_node.get_children():
+		if child is Marker3D and child.name.begins_with("Anchor_"):
+			has_anchor = true
+			break
+	assert_true(has_anchor)
+
+func test_house_has_walls_with_collision() -> void:
+	var has_static_body: bool = false
+	for child in scene.house_node.get_children():
+		if child is StaticBody3D:
+			has_static_body = true
+			break
+	assert_true(has_static_body)
+
+func test_camera_toggle_works() -> void:
+	var initial_mode := scene.camera_rig.mode
+	scene.camera_rig.toggle()
+	assert_false(scene.camera_rig.mode == initial_mode)
+	# Alterna de volta
+	scene.camera_rig.toggle()
+	assert_eq(scene.camera_rig.mode, initial_mode)
+
+func test_process_updates_camera_position() -> void:
+	# Simula um tick de process — a câmera deve se atualizar
+	scene._process(0.016)
+	# A câmera deve ter uma posição válida (não zero se 3ª pessoa)
+	assert_false(scene.cam.position == Vector3.ZERO)
+
+func test_process_with_no_movement_keeps_player_alive() -> void:
+	scene._process(0.016)
+	assert_true(scene.player_system.player_state.is_alive())
+
+func test_camera_third_person_positioned_behind_player() -> void:
+	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
+	scene._process(0.1)
+	# Em 3ª pessoa, a câmera deve estar atrás do jogador
+	var cam_z := scene.cam.position.z
+	var player_z := scene.player_body.position.z
+	assert_true(absf(cam_z - player_z) > 0.5)
+
+func test_all_phase1_systems_integrated() -> void:
+	# Todos os sistemas da Fase 1 estão presentes na cena
+	assert_not_null(scene.house_system)
+	assert_not_null(scene.player_system)
+	assert_not_null(scene.camera_rig)
+	assert_not_null(scene.house_node)
+	assert_not_null(scene.player_body)
+	assert_not_null(scene.cam)

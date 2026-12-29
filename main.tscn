@@ -1,9 +1,9 @@
-[gd_scene load_steps=2 format=3 uid="uid://ultrxqin07gb"]
+[gd_scene load_steps=2 format=3 uid="uid://main_scene_zombies_01"]
 
-[ext_resource type="Texture2D" uid="uid://c0sdf688fx3qo" path="res://icon.png" id="1"]
+[ext_resource type="Script" path="res://src/world/buildings/house_test_scene.gd" id="1"]
 
-[node name="main" type="Node2D"]
-
-[node name="Sprite2D" type="Sprite2D" parent="."]
-position = Vector2(458, 284)
-texture = ExtResource("1")
+[node name="HouseTestScene" type="Node3D"]
+script = ExtResource("1")
+house_seed = 42
+building_id = "casa_fronteiriça_01"
+player_start = Vector2(6, 7)

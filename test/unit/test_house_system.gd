@@ -1,14 +1,16 @@
 ## Testes do HouseSystem, HouseDescriptor e HouseState.
 ##
-## Verifica: derivação de UUID estável, geração de interior, registro
-## de elementos destrutíveis, persistência save/load, e carregamento
-## tolerante do GLB (asset ausente não quebra o sistema).
+## Verifica: derivação de UUID estável, geração da casa procedural
+## (HousePlan + Node3D), registro de elementos destrutíveis, persistência
+## save/load, e carregamento tolerante (asset ausente não quebra).
 extends "res://addons/gut/test.gd"
 
 var system: HouseSystem
 var chunk_persistence: ChunkPersistence
 var uuid_manager: UuidManager
 var generator: InteriorGenerator
+var plan_builder: HousePlanBuilder
+var mesh_builder: HouseMeshBuilder
 
 func before_each() -> void:
 	chunk_persistence = ChunkPersistence.new()
@@ -16,8 +18,10 @@ func before_each() -> void:
 	uuid_manager = UuidManager.new()
 	uuid_manager.set_seed(7)
 	generator = InteriorGenerator.new()
+	plan_builder = HousePlanBuilder.new()
+	mesh_builder = HouseMeshBuilder.new()
 	system = HouseSystem.new()
-	system.setup(generator, chunk_persistence, uuid_manager)
+	system.setup(chunk_persistence, uuid_manager, plan_builder, mesh_builder, generator)
 
 func after_each() -> void:
 	var dir := DirAccess.open("user://test_house_system")
@@ -27,6 +31,8 @@ func after_each() -> void:
 	chunk_persistence = null
 	uuid_manager = null
 	generator = null
+	plan_builder = null
+	mesh_builder = null
 
 func _make_descriptor(id: String = "casa_01") -> HouseDescriptor:
 	var d := HouseDescriptor.new()
@@ -37,7 +43,8 @@ func _make_descriptor(id: String = "casa_01") -> HouseDescriptor:
 	return d
 
 func test_setup_assigns_components() -> void:
-	assert_is_inst(system.interior_generator, InteriorGenerator)
+	assert_is_inst(system.plan_builder, HousePlanBuilder)
+	assert_is_inst(system.mesh_builder, HouseMeshBuilder)
 	assert_is_inst(system.chunk_persistence, ChunkPersistence)
 	assert_is_inst(system.uuid_manager, UuidManager)
 
@@ -59,13 +66,19 @@ func test_create_house_returns_state() -> void:
 	var d := _make_descriptor()
 	var state: HouseState = system.create_house(d)
 	assert_is_inst(state, HouseState)
-	assert_true(state.is_generated())
+	assert_true(state.is_plan_generated())
 
-func test_create_house_generates_interior() -> void:
+func test_create_house_generates_house_plan() -> void:
 	var d := _make_descriptor()
 	var state: HouseState = system.create_house(d)
-	assert_is_inst(state.interior_layout, InteriorLayout)
-	assert_true(state.interior_layout.room_count() >= 1)
+	assert_is_inst(state.house_plan, HousePlan)
+	assert_true(state.house_plan.room_count() >= 4)
+
+func test_create_house_builds_node3d_scene() -> void:
+	var d := _make_descriptor()
+	var state: HouseState = system.create_house(d)
+	assert_is_inst(state.scene, Node3D)
+	assert_false(state.scene.get_children().is_empty())
 
 func test_create_house_sets_stable_uuid() -> void:
 	var d := _make_descriptor("casa_01")
@@ -76,8 +89,8 @@ func test_create_house_sets_stable_uuid() -> void:
 func test_create_house_registers_destructibles() -> void:
 	var d := _make_descriptor()
 	var state: HouseState = system.create_house(d)
-	# CASA_MURADA tem portas + janelas registradas como destrutíveis
-	assert_true(state.destructible_count() >= 1)
+	# Casa térrea tem portas + janelas registradas como destrutíveis
+	assert_true(state.destructible_count() >= 4)
 
 func test_create_house_same_id_returns_cached() -> void:
 	var d := _make_descriptor("casa_01")
@@ -115,7 +128,7 @@ func test_save_and_load_house_roundtrip() -> void:
 	assert_eq(err, OK)
 	# Cria sistema novo e carrega
 	var system2 := HouseSystem.new()
-	system2.setup(generator, chunk_persistence, uuid_manager)
+	system2.setup(chunk_persistence, uuid_manager, plan_builder, mesh_builder, generator)
 	var d2 := _make_descriptor("casa_save")
 	var state2: HouseState = system2.create_house(d2)
 	var loaded: bool = system2.load_house("casa_save")
@@ -130,12 +143,14 @@ func test_load_house_unknown_returns_false() -> void:
 	assert_false(system.load_house("nao_existe"))
 
 func test_glb_asset_absent_does_not_break() -> void:
-	# Descriptor com caminho de GLB que não existe — deve carregar null sem crashar
+	# Sem mesh_builder, GLB ausente — cena null mas plano/interior funcionam
+	var sys := HouseSystem.new()
+	sys.setup(chunk_persistence, uuid_manager, null, null, generator)
 	var d := _make_descriptor("casa_sem_glb")
 	d.glb_path = "res://assets/buildings/nao_existe.glb"
-	var state: HouseState = system.create_house(d)
+	var state: HouseState = sys.create_house(d)
 	assert_null(state.scene)
-	assert_true(state.is_generated())  # interior ainda funciona
+	assert_true(state.is_interior_generated())
 
 func test_clear_removes_houses() -> void:
 	system.create_house(_make_descriptor("casa_A"))
@@ -147,17 +162,31 @@ func test_clear_removes_houses() -> void:
 
 func test_house_state_helpers() -> void:
 	var state := HouseState.new()
-	assert_false(state.is_generated())
+	assert_false(state.is_plan_generated())
+	assert_false(state.is_interior_generated())
 	assert_false(state.is_scene_loaded())
 	assert_eq(state.destructible_count(), 0)
 
-func test_create_house_different_seeds_produce_different_interiors() -> void:
+func test_create_house_different_seeds_produce_different_plans() -> void:
 	var d1 := _make_descriptor("casa_s1")
 	d1.seed = 1
 	var d2 := _make_descriptor("casa_s2")
 	d2.seed = 2
 	var s1: HouseState = system.create_house(d1)
 	var s2: HouseState = system.create_house(d2)
-	# Pelo menos um dos arrays deve diferir
-	var same: bool = (s1.interior_layout.rooms == s2.interior_layout.rooms)
+	var same: bool = (s1.house_plan.rooms == s2.house_plan.rooms)
 	assert_false(same)
+
+func test_create_house_sobrado_uses_sobrado_plan() -> void:
+	var d := _make_descriptor("sobrado_1")
+	d.typology = InteriorGenerator.Typology.SOBRADINHO_2_ANDARES
+	var state: HouseState = system.create_house(d)
+	assert_eq(state.house_plan.typology, HousePlan.Typology.SOBRADINHO_2_ANDARES)
+
+func test_house_plan_elements_have_uuids() -> void:
+	var d := _make_descriptor()
+	var state: HouseState = system.create_house(d)
+	for door in state.house_plan.doors:
+		assert_true(door.has("uuid"))
+	for win in state.house_plan.windows:
+		assert_true(win.has("uuid"))
