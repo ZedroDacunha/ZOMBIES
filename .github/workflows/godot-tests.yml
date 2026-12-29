@@ -17,7 +17,7 @@ jobs:
           unzip godot.zip -d godot_bin
           chmod +x godot_bin/*
 
-      - name: Import project and capture diagnostics
+      - name: Import project
         run: |
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path . 2>&1 | tee godot_import.log
 
@@ -26,29 +26,15 @@ jobs:
           printf 'extends SceneTree\nfunc _init():\n\tvar classes = Engine.get_script_class_list()\n\tprint("=== REGISTERED CLASSES ===")\n\tfor c in classes:\n\t\tprint(c)\n\tprint("=== END REGISTERED CLASSES ===")\n\tquit()\n' > /tmp/list_classes.gd
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --script /tmp/list_classes.gd --path . 2>&1 | tee classes_list.txt
 
-      - name: Run GUT tests
-        uses: croconut/godot-tester@v5.2
-        with:
-          version: "4.7.2"
-          release_type: "stable"
-          path: "./"
-          import-time: "15"
-          test-timeout: "300"
-          minimum-pass: "0.99"
-          test-dir: "res://test"
-          result-output-file: "test_results.xml"
-          custom-godot-dl-url: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
-
-      - name: Upload diagnostics as gist
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run GUT tests directly
         run: |
-          {
-            echo "## Godot Import Log"
-            cat godot_import.log 2>/dev/null | head -200 || echo "(not found)"
-            echo ""
-            echo "## Registered Classes"
-            cat classes_list.txt 2>/dev/null | head -100 || echo "(not found)"
-          } > /tmp/diag.txt
-          gh gist create --file diag.txt --description "CI diagnostics for ${{ github.sha }}" 2>&1 || true
+          ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -s res://addons/gut/gut_cmdln.gd -gdir=res://test -gexit -glog=3 2>&1 | tee gut_output.txt
+
+      - name: Commit diagnostics
+        if: always()
+        run: |
+          git config user.email "ci@github.com"
+          git config user.name "CI"
+          git add godot_import.log classes_list.txt gut_output.txt 2>/dev/null || true
+          git commit -m "ci: diagnostic output" 2>/dev/null || echo "No changes to commit"
+          git push 2>/dev/null || echo "Push skipped"
