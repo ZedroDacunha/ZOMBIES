@@ -13,11 +13,13 @@ extends Resource
 var _rng: RandomNumberGenerator
 var _seed: int = 0
 
-func _init(seed: int = 0) -> void:
-	_seed = seed
+func _init() -> void:
 	_rng = RandomNumberGenerator.new()
-	if seed != 0:
-		_rng.seed = seed
+
+## Define a seed do RNG para reprodutibilidade (0 = aleatório).
+func set_seed(seed: int) -> void:
+	_seed = seed
+	_rng.seed = seed
 
 ## Gera um novo UUID v4 em formato string (8-4-4-4-12 hex).
 func generate() -> String:
@@ -54,7 +56,7 @@ func is_valid_uuid(uuid: String) -> bool:
 	if parts[3].length() != 4 or parts[4].length() != 12:
 		return false
 	# Versão nibble (primeiro char do 3º grupo) deve ser '4'.
-	if parts[2].char_at(0) != '4':
+	if not parts[2].begins_with("4"):
 		return false
 	# Todos os chars devem ser hex.
 	for part in parts:

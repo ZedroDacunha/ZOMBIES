@@ -30,8 +30,10 @@ func test_generate_is_unique_across_calls() -> void:
 	assert_eq(collisions, 0)
 
 func test_seeded_manager_is_deterministic() -> void:
-	var a: UuidManager = UuidManager.new(12345)
-	var b: UuidManager = UuidManager.new(12345)
+	var a: UuidManager = UuidManager.new()
+	var b: UuidManager = UuidManager.new()
+	a.set_seed(12345)
+	b.set_seed(12345)
 	assert_eq(a.generate(), b.generate())
 	assert_eq(a.generate(), b.generate())
 

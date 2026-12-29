@@ -2,23 +2,21 @@
 ## Usa diretório de save temporário sob user:// e limpa antes/depois.
 extends "res://addons/gut/test.gd"
 
-const TEST_SAVE_DIR = "user://test_save_chunks"
-
 var persistence: ChunkPersistence
 
 func before_each() -> void:
 	_cleanup()
 	persistence = ChunkPersistence.new()
-	persistence.save_dir = TEST_SAVE_DIR
+	persistence.save_dir = "user://test_save_chunks"
 
 func after_each() -> void:
 	_cleanup()
 	persistence = null
 
 func _cleanup() -> void:
-	var dir := DirAccess.open(TEST_SAVE_DIR)
+	var dir := DirAccess.open("user://test_save_chunks")
 	if dir != null:
-		dir.remove_tree(TEST_SAVE_DIR)
+		dir.remove_tree("user://test_save_chunks")
 
 func test_chunk_state_set_get_has_remove() -> void:
 	var state := ChunkState.new()
