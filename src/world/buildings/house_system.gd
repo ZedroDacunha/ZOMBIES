@@ -57,13 +57,13 @@ func setup(
 ## cena 3D via mesh_builder. Registra elementos destrutíveis.
 ## Retorna o HouseState criado. Se o building_id já existir, retorna o existente.
 func create_house(descriptor: HouseDescriptor) -> HouseState:
-	if descriptor == null or not descriptor.is_valid():
+	if descriptor == null or descriptor.building_id.is_empty():
 		push_error("HouseSystem: descriptor inválido")
 		return null
 	if _houses.has(descriptor.building_id):
 		return _houses[descriptor.building_id]
 
-	# Garante o UUID estável derivado do building_id
+	# Garante o UUID estável derivado do building_id antes de usar
 	descriptor.building_uuid = HouseDescriptor.derive_uuid(descriptor.building_id)
 
 	var state := HouseState.new()
