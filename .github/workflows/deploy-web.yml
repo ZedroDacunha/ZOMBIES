@@ -43,6 +43,8 @@ jobs:
           # Não falha o job aqui — o passo seguinte verifica o resultado
 
       - name: Report export status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -f web/index.html ]; then
             echo "Export Web OK"
@@ -53,7 +55,10 @@ jobs:
             echo '```' >> $GITHUB_STEP_SUMMARY
             cat /tmp/export.log >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
-            gh issue create --title "Export Web falhou no deploy" --body "Erro da exportação Web:\n\n\`\`\`\n$(cat /tmp/export.log)\n\`\`\`"
+            printf 'Erro da exportação Web:\n\n```\n' > /tmp/issue_body.md
+            cat /tmp/export.log >> /tmp/issue_body.md
+            printf '\n```\n' >> /tmp/issue_body.md
+            gh issue create --title "Export Web falhou no deploy" --body-file /tmp/issue_body.md
             exit 1
           fi
 
