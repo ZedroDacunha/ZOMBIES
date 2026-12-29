@@ -35,11 +35,11 @@ func _format_uuid(bytes: Array) -> String:
 	for byte in bytes:
 		hex_chars.append("%02x" % byte)
 	return "%s-%s-%s-%s-%s" % [
-		hex_chars[0..3].join(""),
-		hex_chars[4..7].join(""),
-		hex_chars[8..11].join(""),
-		hex_chars[12..15].join(""),
-		hex_chars[16..31].join(""),
+		hex_chars.slice(0, 4).join(""),
+		hex_chars.slice(4, 8).join(""),
+		hex_chars.slice(8, 12).join(""),
+		hex_chars.slice(12, 16).join(""),
+		hex_chars.slice(16, 32).join(""),
 	]
 
 ## Validação básica de formato de UUID v4.

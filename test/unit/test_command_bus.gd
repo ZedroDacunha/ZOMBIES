@@ -3,8 +3,17 @@ extends "res://addons/gut/test.gd"
 
 var bus: CommandBus
 
+## Variáveis de instância: lambdas em GDScript capturam variáveis locais
+## por valor, mas podem mutar variáveis de instância.
+var _received: Variant = "unset"
+var _moved_direction: Vector2 = Vector2.ZERO
+var _event_hits: int = 0
+
 func before_each() -> void:
 	bus = CommandBus.new()
+	_received = "unset"
+	_moved_direction = Vector2.ZERO
+	_event_hits = 0
 
 func after_each() -> void:
 	bus = null
@@ -42,10 +51,9 @@ func test_list_commands_returns_registered() -> void:
 	assert_true(commands.has("b"))
 
 func test_dispatch_without_payload_uses_null() -> void:
-	var received: Variant = "unset"
-	bus.register("ping", func(payload): received = payload)
+	bus.register("ping", func(payload): _received = payload)
 	bus.dispatch("ping")
-	assert_eq(received, null)
+	assert_eq(_received, null)
 
 func test_move_command_defaults() -> void:
 	var cmd: MoveCommand = MoveCommand.new()
@@ -62,19 +70,16 @@ func test_move_command_custom_values() -> void:
 func test_full_flow_command_to_event() -> void:
 	# Fluxo completo: comando do jogador -> handler -> evento no EventBus.
 	var event_bus: EventBus = EventBus.new()
-	var moved_direction: Vector2 = Vector2.ZERO
 	bus.register("move", func(payload: Variant) -> void:
 		var cmd: MoveCommand = payload as MoveCommand
 		if cmd != null:
-			moved_direction = cmd.direction
+			_moved_direction = cmd.direction
 			event_bus.emit(EventBus.Channel.PLAYER, "moved")
 	)
 	var cmd: MoveCommand = MoveCommand.new()
 	cmd.direction = Vector2(0.0, 1.0)
 	bus.dispatch("move", cmd)
-	assert_eq(moved_direction, Vector2(0.0, 1.0))
-	var event_hits: int = 0
-	event_bus.subscribe(EventBus.Channel.PLAYER, func(_p): event_hits += 1)
-	# O evento já foi emitido antes do subscribe; refazer para validar fluxo.
+	assert_eq(_moved_direction, Vector2(0.0, 1.0))
+	event_bus.subscribe(EventBus.Channel.PLAYER, func(_p): _event_hits += 1)
 	bus.dispatch("move", cmd)
-	assert_eq(event_hits, 1)
+	assert_eq(_event_hits, 1)
