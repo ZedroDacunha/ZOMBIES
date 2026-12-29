@@ -48,13 +48,13 @@ func subscribe(channel: Channel, callback: Callable) -> bool:
 	if not _channel_signals.has(channel):
 		push_warning("EventBus: canal inválido %s" % channel)
 		return false
-	return _channel_signals[channel].connect(callback)
+	return _channel_signals[channel].connect(callback) == OK
 
 ## Unsubscribe um callback de um canal.
 func unsubscribe(channel: Channel, callback: Callable) -> bool:
 	if not _channel_signals.has(channel):
 		return false
-	return _channel_signals[channel].disconnect(callback)
+	return _channel_signals[channel].disconnect(callback) == OK
 
 ## Emite um payload em um canal. No-op para canais inválidos.
 func emit(channel: Channel, payload: Variant) -> void:

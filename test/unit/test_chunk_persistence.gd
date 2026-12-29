@@ -2,7 +2,7 @@
 ## Usa diretório de save temporário sob user:// e limpa antes/depois.
 extends "res://addons/gut/test.gd"
 
-const TEST_SAVE_DIR := "user://test_save_chunks"
+const TEST_SAVE_DIR = "user://test_save_chunks"
 
 var persistence: ChunkPersistence
 

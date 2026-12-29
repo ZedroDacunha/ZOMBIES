@@ -54,7 +54,7 @@ func is_valid_uuid(uuid: String) -> bool:
 	if parts[3].length() != 4 or parts[4].length() != 12:
 		return false
 	# Versão nibble (primeiro char do 3º grupo) deve ser '4'.
-	if parts[2].char_at(0) != "4":
+	if parts[2].char_at(0) != '4':
 		return false
 	# Todos os chars devem ser hex.
 	for part in parts:

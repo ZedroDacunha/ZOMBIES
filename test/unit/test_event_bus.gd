@@ -32,12 +32,14 @@ func test_multiple_subscribers_receive_event() -> void:
 	assert_eq(_hits, 2)
 
 func test_unsubscribe_stops_delivery() -> void:
-	var callback: Callable = func(_p): _hits += 1
-	bus.subscribe(EventBus.Channel.WEATHER, callback)
+	bus.subscribe(EventBus.Channel.WEATHER, _inc_hits)
 	bus.emit(EventBus.Channel.WEATHER, "rain")
-	bus.unsubscribe(EventBus.Channel.WEATHER, callback)
+	bus.unsubscribe(EventBus.Channel.WEATHER, _inc_hits)
 	bus.emit(EventBus.Channel.WEATHER, "rain")
 	assert_eq(_hits, 1)
+
+func _inc_hits(_p: Variant) -> void:
+	_hits += 1
 
 func test_invalid_channel_emit_is_noop() -> void:
 	# Canal inválido (fora do enum) não deve entregar nem crashar.
