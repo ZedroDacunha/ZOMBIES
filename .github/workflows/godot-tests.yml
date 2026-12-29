@@ -54,8 +54,15 @@ EOF
         with:
           script: |
             const fs = require('fs');
-            const prNumber = context.payload.pull_request?.number || context.issue?.number;
-            if (!prNumber) { console.log('No PR number found, skipping comment'); return; }
+            // Try to find an open PR for this branch
+            const branch = context.ref.split('/').pop();
+            const prs = await github.rest.pulls.list({
+              state: 'open',
+              head: context.repo.owner + ':' + branch,
+              per_page: 1
+            });
+            if (prs.data.length === 0) { console.log('No open PR for branch ' + branch + ', skipping comment'); return; }
+            const prNumber = prs.data[0].number;
             let body = '## 🧪 CI Diagnostics\n\n';
             try {
               const importLog = fs.readFileSync('godot_import.log', 'utf8');
