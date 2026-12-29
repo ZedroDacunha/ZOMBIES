@@ -38,10 +38,11 @@ jobs:
         run: |
           TEMPLATES_DIR="$HOME/.local/share/godot/export_templates/4.7.2.stable"
           mkdir -p "$TEMPLATES_DIR"
-          curl -L -o templates.zip \
-            "https://github.com/godotengine/godot-build-templates/archive/refs/heads/4.7.2.zip"
-          unzip -o templates.zip -d /tmp/templates
-          cp -r /tmp/templates/godot-build-templates-4.7.2/* "$TEMPLATES_DIR/"
+          # O .tpz é um zip com os templates de todos os formatos.
+          # Extraímos apenas a pasta "web" que precisamos.
+          curl -L -o templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
+          unzip -o templates.tpz "web/*" -d "$TEMPLATES_DIR"
           ls -la "$TEMPLATES_DIR"
 
       - name: Export Web
