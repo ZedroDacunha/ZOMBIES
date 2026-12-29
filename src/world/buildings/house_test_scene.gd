@@ -1,0 +1,216 @@
+## HouseTestScene — cena de teste jogável da casa procedural.
+##
+## Monta uma casa procedural completa (via HouseSystem + HouseMeshBuilder)
+## com um jogador 3D (CharacterBody3D + colisão) e câmera 1ª/3ª pessoa
+## (via CameraRig). Serve para validar escala real 1:1, passagem por
+## portas (vãos) e comportamento da câmera 3ª pessoa sem travar.
+##
+## Esta cena é a validação prática do item 5 (casa procedural) —
+## integra todos os sistemas da Fase 1 em um ambiente jogável.
+##
+## Controles:
+## - Move: WASD / setas (envia MoveCommand no CommandBus)
+## - Alterna câmera: tecla C
+class_name HouseTestScene
+extends Node3D
+
+## HouseSystem que orquestra a casa.
+var house_system: HouseSystem
+
+## PlayerSystem que opera o jogador.
+var player_system: PlayerSystem
+
+## CameraRig que calcula a posição da câmera.
+var camera_rig: CameraRig
+
+## Nó da casa procedural (Node3D gerado pelo HouseMeshBuilder).
+var house_node: Node3D
+
+## Corpo 3D do jogador (visual + colisão).
+var player_body: CharacterBody3D
+
+## Câmera 3D.
+var cam: Camera3D
+
+## Estado da casa gerada.
+var house_state: HouseState
+
+## Semente da casa.
+@export var house_seed: int = 42
+
+## ID do edifício.
+@export var building_id: String = "casa_fronteiriça_01"
+
+## Posição inicial do jogador (no plano XZ, em metros).
+@export var player_start: Vector2 = Vector2(6.0, 7.0)
+
+## Inicializa a cena: monta casa, jogador e câmera.
+func _ready() -> void:
+	_setup_systems()
+	_build_house()
+	_build_player()
+	_build_camera()
+	_setup_input()
+
+## Cria e configura os sistemas (HouseSystem, PlayerSystem, CameraRig).
+func _setup_systems() -> void:
+	# Barramentos
+	var event_bus := EventBus.new()
+	var command_bus := CommandBus.new()
+	var uuid_manager := UuidManager.new()
+	uuid_manager.set_seed(house_seed)
+	var chunk_persistence := ChunkPersistence.new()
+	chunk_persistence.save_dir = "user://test_house_scene"
+
+	# HouseSystem com casa procedural
+	house_system = HouseSystem.new()
+	house_system.setup(
+		chunk_persistence,
+		uuid_manager,
+		HousePlanBuilder.new(),
+		HouseMeshBuilder.new(),
+		InteriorGenerator.new(),
+	)
+
+	# PlayerSystem
+	player_system = PlayerSystem.new()
+	player_system.event_bus = event_bus
+	player_system.command_bus = command_bus
+	player_system.setup()
+	# Posiciona o jogador no início
+	player_system.player_state.position = player_start
+
+	# CameraRig
+	camera_rig = CameraRig.new()
+	camera_rig.mode = CameraRig.Mode.THIRD_PERSON
+
+	# Armazena para acesso dos métodos
+	_event_bus = event_bus
+	_command_bus = command_bus
+
+## Cria a casa procedural e adiciona à cena.
+func _build_house() -> void:
+	var descriptor := HouseDescriptor.new()
+	descriptor.building_id = building_id
+	descriptor.chunk_id = "chunk_%s" % building_id
+	descriptor.seed = house_seed
+	descriptor.typology = InteriorGenerator.Typology.CASA_MURADA
+	descriptor.lot_width = 12.0
+	descriptor.lot_depth = 14.0
+
+	house_state = house_system.create_house(descriptor)
+	if house_state == null:
+		push_error("HouseTestScene: falha ao criar casa")
+		return
+	house_node = house_state.scene as Node3D
+	if house_node != null:
+		add_child(house_node)
+
+## Cria o corpo 3D do jogador (visual + colisão).
+func _build_player() -> void:
+	player_body = CharacterBody3D.new()
+	# Visual: caixa simples representando o corpo
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.5, 1.7, 0.5)
+	mesh.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.2, 0.5, 0.9)
+	mesh.material = mat
+	mesh.position.y = 0.85  # centro da caixa
+	player_body.add_child(mesh)
+
+	# Colisão do jogador
+	var col := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.3
+	shape.height = 1.7
+	col.shape = shape
+	col.position.y = 0.85
+	player_body.add_child(col)
+
+	# Posiciona no início (plano XZ → Vector3)
+	player_body.position = Vector3(player_start.x, 0.0, player_start.y)
+	add_child(player_body)
+
+## Cria a câmera 3D e a positiona via CameraRig.
+func _build_camera() -> void:
+	cam = Camera3D.new()
+	cam.position = Vector3(player_start.x, 2.0, player_start.y + 4.0)
+	cam.fov = 70.0
+	add_child(cam)
+	make_current()
+
+## Configura o input (movimento WASD + alternância de câmera).
+## Em Godot 4, Input é um singleton; o mapeamento de ações é feito
+## via InputMap (definido em project.godot ou em tempo de execução).
+func _setup_input() -> void:
+	# Garante que as ações de movimento existem no InputMap
+	var actions: Array = ["move_forward", "move_backward", "move_left", "move_right", "toggle_camera"]
+	for action in actions:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+	# Mapeia teclas (se não já mapeadas no project.godot)
+	if not InputMap.action_has_event("move_forward", InputEventKey.new()):
+		_map_key("move_forward", Key.W)
+	if not InputMap.action_has_event("move_backward", InputEventKey.new()):
+		_map_key("move_backward", Key.S)
+	if not InputMap.action_has_event("move_left", InputEventKey.new()):
+		_map_key("move_left", Key.A)
+	if not InputMap.action_has_event("move_right", InputEventKey.new()):
+		_map_key("move_right", Key.D)
+	if not InputMap.action_has_event("toggle_camera", InputEventKey.new()):
+		_map_key("toggle_camera", Key.C)
+
+## Mapeia uma tecla para uma ação no InputMap.
+func _map_key(action: String, key: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = key
+	InputMap.action_add_event(action, ev)
+
+## Processa input e atualiza jogador + câmera a cada tick.
+func _process(delta: float) -> void:
+	if player_system == null or camera_rig == null:
+		return
+	# Movimento: monta direção do input
+	var dir := Vector2.ZERO
+	if Input.is_action_pressed("move_forward"):
+		dir.y -= 1.0
+	if Input.is_action_pressed("move_backward"):
+		dir.y += 1.0
+	if Input.is_action_pressed("move_left"):
+		dir.x -= 1.0
+	if Input.is_action_pressed("move_right"):
+		dir.x += 1.0
+	if dir.length() > 0.0:
+		dir = dir.normalized()
+		# Envia comando de movimento
+		var cmd := MoveCommand.new()
+		cmd.direction = dir
+		cmd.intensity = 1.0
+		_command_bus.dispatch("move", cmd)
+	# Atualiza o corpo 3D com a posição do jogador
+	player_body.position.x = player_system.player_state.position.x
+	player_body.position.z = player_system.player_state.position.y
+	player_body.rotation.y = player_system.player_state.rotation
+	# Atualiza o PlayerSystem (fome/sede)
+	player_system.update(delta)
+	# Atualiza a câmera via CameraRig
+	var cam_pos := camera_rig.update_camera(
+		player_system.player_state.position,
+		player_system.player_state.rotation,
+		delta,
+	)
+	cam.position.x = cam_pos.x
+	cam.position.z = cam_pos.y
+	cam.position.y = 2.0 if camera_rig.is_third_person() else 1.7
+	cam.look_at(player_body.position)
+
+## Alterna a câmera entre 1ª e 3ª pessoa (acionado pela tecla C).
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_camera"):
+		camera_rig.toggle()
+
+## Variáveis de instância (não exportadas) para barramentos.
+var _event_bus: EventBus
+var _command_bus: CommandBus
