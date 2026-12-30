@@ -620,8 +620,8 @@ por uma, com teste GUT ao final de cada grupo.
 - O painel é apenas placeholder; `src/systems/inventory/` continua sem backend
   de itens, peso, volume ou recipientes.
 - Na cena de teste, o jogador nasce fora do lote, alinhado com o portão frontal.
-  `E` envia a intenção `interact` pelo CommandBus; o raycast valida alvo, distância
-  e oclusão antes de alternar portas articuladas ou portões deslizantes.
+  `E` envia a intenção `interact` pelo CommandBus; o raycast valida alvo, direção
+  e oclusão, enquanto o alcance é medido a partir do jogador (não da câmera em 3ª pessoa).
 - Ícones de vida, estamina e mochila são desenhados por `HudIcon` em geometria
   vetorial, sem depender de glifos especiais ou da cobertura da fonte do sistema.
 

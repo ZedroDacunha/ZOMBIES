@@ -313,9 +313,11 @@ func _make_status_row(icon_glyph: HudIcon.Glyph, is_health: bool) -> HBoxContain
 	if is_health:
 		health_bar = bar
 		health_icon = icon
+		_health_fill_style = fill
 	else:
 		stamina_bar = bar
 		stamina_icon = icon
+		_stamina_fill_style = fill
 	return row
 
 func _on_inventory_button_pressed() -> void:

@@ -278,18 +278,20 @@ func _find_aimed_interactable() -> ProceduralInteractable:
 		if not candidate is ProceduralInteractable:
 			continue
 		var interactable := candidate as ProceduralInteractable
-		var offset: Vector3 = interactable.get_interaction_position() - camera_origin
-		var distance: float = offset.length()
-		if distance <= 0.001 or distance > interaction_range:
+		var target_position: Vector3 = interactable.get_interaction_position()
+		var offset: Vector3 = target_position - camera_origin
+		var camera_distance: float = offset.length()
+		var player_distance: float = player_body.global_position.distance_to(target_position)
+		if camera_distance <= 0.001 or player_distance > interaction_range:
 			continue
-		var alignment: float = camera_forward.dot(offset / distance)
+		var alignment: float = camera_forward.dot(offset / camera_distance)
 		if alignment < 0.82:
 			continue
 
 		var exclusions: Array[RID] = [player_body.get_rid()]
 		var query := PhysicsRayQueryParameters3D.create(
 			camera_origin,
-			interactable.get_interaction_position(),
+			target_position,
 			interaction_collision_mask,
 			exclusions
 		)
@@ -300,11 +302,11 @@ func _find_aimed_interactable() -> ProceduralInteractable:
 				continue
 
 		if best_target == null or alignment > best_alignment or (
-			is_equal_approx(alignment, best_alignment) and distance < best_distance
+			is_equal_approx(alignment, best_alignment) and player_distance < best_distance
 		):
 			best_target = interactable
 			best_alignment = alignment
-			best_distance = distance
+			best_distance = player_distance
 
 	return best_target
 

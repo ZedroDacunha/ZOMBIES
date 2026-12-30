@@ -208,22 +208,32 @@ func test_main_door_is_interactable_and_toggles_hinge() -> void:
 	assert_false(main_door.is_open)
 	assert_almost_eq(main_door.rotation.y, 0.0, 0.001)
 
-func test_interaction_ray_selects_front_gate_from_spawn() -> void:
-	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
-	scene._update_camera_mode()
+func test_interaction_ray_selects_front_gate_from_third_person_spawn() -> void:
+	assert_true(scene.camera_rig.is_third_person())
 	scene._update_camera_follow(1.0)
 	await get_tree().physics_frame
 	var target := scene._find_aimed_interactable()
 	assert_true(target is ProceduralGate)
 
-func test_interaction_command_opens_front_gate() -> void:
-	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
-	scene._update_camera_mode()
+func test_interaction_command_opens_front_gate_from_third_person() -> void:
+	assert_true(scene.camera_rig.is_third_person())
 	scene._update_camera_follow(1.0)
 	await get_tree().physics_frame
 	var target := scene._find_aimed_interactable()
 	assert_true(target is ProceduralGate)
 	assert_true(scene._request_door_interaction())
+	assert_true((target as ProceduralGate).is_open)
+
+func test_e_key_dispatches_interaction_from_spawn() -> void:
+	scene._update_camera_follow(1.0)
+	await get_tree().physics_frame
+	var target := scene._find_aimed_interactable()
+	assert_true(target is ProceduralGate)
+	var key_event := InputEventKey.new()
+	key_event.physical_keycode = KEY_E
+	key_event.keycode = KEY_E
+	key_event.pressed = true
+	scene._input(key_event)
 	assert_true((target as ProceduralGate).is_open)
 
 func test_hud_snapshot_updates_from_player_state() -> void:
