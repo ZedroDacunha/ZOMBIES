@@ -20,7 +20,7 @@ func after_each() -> void:
 	for generated_scene in generated_scenes:
 		if is_instance_valid(generated_scene):
 			remove_child(generated_scene)
-			generated_scene.queue_free()
+			generated_scene.free()
 	generated_scenes.clear()
 	builder = null
 
@@ -187,6 +187,8 @@ func test_mesh_builder_builds_node3d() -> void:
 	var plan: HousePlan = _build_terrea()
 	var mesh_builder := HouseMeshBuilder.new()
 	var scene: Node3D = mesh_builder.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
 	assert_true(scene is Node3D)
 	assert_false(scene.get_children().is_empty())
 
