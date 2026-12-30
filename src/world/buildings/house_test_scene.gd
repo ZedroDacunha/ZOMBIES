@@ -16,7 +16,9 @@ var house_state: HouseState
 
 @export var house_seed: int = 42
 @export var building_id: String = "casa_fronteiriça_01"
-@export var player_start: Vector2 = Vector2(3.0, 6.0)
+@export var player_start: Vector2 = Vector2(6.0, -2.5)
+@export_range(1.0, 6.0, 0.1) var interaction_range: float = 3.25
+@export_flags_3d_physics var interaction_collision_mask: int = 1
 @export var gravity: float = 9.8
 @export var max_speed: float = 5.0
 @export_flags_3d_physics var anti_peek_collision_mask: int = 1
@@ -109,6 +111,7 @@ func _setup_systems() -> void:
 	player_system.event_bus = _event_bus
 	player_system.command_bus = _command_bus
 	player_system.setup()
+	_command_bus.register("interact", _on_interact_command)
 	player_system.player_state.position = player_start
 
 	hud_system = HudSystem.new()
@@ -116,8 +119,8 @@ func _setup_systems() -> void:
 
 	camera_rig = CameraRig.new()
 	camera_rig.mode = CameraRig.Mode.THIRD_PERSON
-	camera_rig.yaw = 0.0
-	camera_rig.pitch = deg_to_rad(-8.0)
+	camera_rig.yaw = PI
+	camera_rig.pitch = 0.0
 	camera_rig.camera_position = player_start
 	anti_peek_system = AntiPeekSystem.new()
 	anti_peek_system.occlusion_checker = Callable(self, "_is_visibility_path_clear")
@@ -189,6 +192,7 @@ func _setup_input() -> void:
 	_ensure_input_action("move_left", [KEY_A])
 	_ensure_input_action("move_right", [KEY_D])
 	_ensure_input_action("toggle_camera", [KEY_C])
+	_ensure_input_action("interact", [KEY_E])
 	_ensure_input_action("toggle_inventory", [KEY_TAB, KEY_I])
 
 ## Garante cada tecla da ação sem duplicar bindings já configurados.
@@ -232,6 +236,10 @@ func _input(event: InputEvent) -> void:
 					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				get_viewport().set_input_as_handled()
 				return
+			if key_event.is_action_pressed("interact"):
+				_request_door_interaction()
+				get_viewport().set_input_as_handled()
+				return
 			if key_event.keycode == KEY_C:
 				camera_rig.toggle()
 				_update_camera_mode()
@@ -253,6 +261,88 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if hud_view != null and not hud_view.mouse_capture_requested:
 		hud_view.capture_mouse_cursor()
+
+## Escolhe o portão/porta visado pela câmera, respeitando distância e oclusão.
+func _find_aimed_interactable() -> ProceduralInteractable:
+	if house_node == null or cam == null or player_body == null:
+		return null
+
+	var candidates: Array[Node] = house_node.find_children("*", "Node3D", true, false)
+	var camera_origin: Vector3 = cam.global_position
+	var camera_forward: Vector3 = -cam.global_transform.basis.z.normalized()
+	var best_target: ProceduralInteractable
+	var best_alignment: float = 0.82
+	var best_distance: float = interaction_range
+
+	for candidate in candidates:
+		if not candidate is ProceduralInteractable:
+			continue
+		var interactable := candidate as ProceduralInteractable
+		var target_position: Vector3 = interactable.get_interaction_position()
+		var offset: Vector3 = target_position - camera_origin
+		var camera_distance: float = offset.length()
+		var player_distance: float = player_body.global_position.distance_to(target_position)
+		if camera_distance <= 0.001 or player_distance > interaction_range:
+			continue
+		var alignment: float = camera_forward.dot(offset / camera_distance)
+		if alignment < 0.82:
+			continue
+
+		var exclusions: Array[RID] = [player_body.get_rid()]
+		var query := PhysicsRayQueryParameters3D.create(
+			camera_origin,
+			target_position,
+			interaction_collision_mask,
+			exclusions
+		)
+		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			var collider: Node = hit.get("collider") as Node
+			if not _is_descendant_of(collider, interactable):
+				continue
+
+		if best_target == null or alignment > best_alignment or (
+			is_equal_approx(alignment, best_alignment) and player_distance < best_distance
+		):
+			best_target = interactable
+			best_alignment = alignment
+			best_distance = player_distance
+
+	return best_target
+
+## Envia uma intenção ao CommandBus; a cena executa apenas a interação validada.
+func _request_door_interaction() -> bool:
+	var target := _find_aimed_interactable()
+	if target == null:
+		return false
+	return _command_bus.dispatch("interact", {"target_id": target.name})
+
+func _on_interact_command(payload: Variant) -> void:
+	if not payload is Dictionary or house_node == null or player_body == null:
+		return
+	var target_id: String = str(payload.get("target_id", ""))
+	if target_id.is_empty():
+		return
+	var target := house_node.get_node_or_null(NodePath(target_id)) as ProceduralInteractable
+	if target == null:
+		return
+	if player_body.global_position.distance_to(target.global_position) > interaction_range:
+		return
+	if not target.toggle():
+		return
+	_event_bus.emit(EventBus.Channel.WORLD, {
+		"type": "building_interactable_toggled",
+		"interactable_id": target.name,
+		"open": target.is_open,
+	})
+
+func _is_descendant_of(node: Node, ancestor: Node) -> bool:
+	var current: Node = node
+	while current != null:
+		if current == ancestor:
+			return true
+		current = current.get_parent()
+	return false
 
 func _physics_process(delta: float) -> void:
 	if player_system == null or player_body == null:

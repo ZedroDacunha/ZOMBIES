@@ -15,7 +15,7 @@ func before_each() -> void:
 	scene = HouseTestScene.new()
 	scene.house_seed = 42
 	scene.building_id = "casa_teste_01"
-	scene.player_start = Vector2(3.0, 6.0)
+	scene.player_start = Vector2(6.0, -2.5)
 	add_child(scene)
 
 func after_each() -> void:
@@ -67,8 +67,10 @@ func test_player_body_has_collision() -> void:
 
 func test_player_body_positioned_at_start() -> void:
 	# Posição inicial do jogador (plano XZ → Vector3)
-	assert_eq(scene.player_body.position.x, 3.0)
-	assert_eq(scene.player_body.position.z, 6.0)
+	assert_eq(scene.player_body.position.x, 6.0)
+	assert_eq(scene.player_body.position.z, -2.5)
+	assert_true(scene.player_body.position.z < 0.0)
+	assert_true(scene.camera_rig.get_forward_direction().z > 0.99)
 
 func test_camera_created_and_current() -> void:
 	assert_true(scene.cam is Camera3D)
@@ -157,9 +159,82 @@ func test_hud_view_is_created_with_minimal_controls() -> void:
 	assert_true(scene.hud_view.health_bar is ProgressBar)
 	assert_true(scene.hud_view.stamina_bar is ProgressBar)
 	assert_true(scene.hud_view.inventory_button is Button)
+	assert_true(scene.hud_view.health_icon is HudIcon)
+	assert_true(scene.hud_view.stamina_icon is HudIcon)
+	assert_true(scene.hud_view.backpack_icon is HudIcon)
 	assert_true(scene.hud_view.crosshair is Label)
 	assert_eq(scene.hud_view.health_bar.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_eq(scene.hud_view.inventory_button.mouse_filter, Control.MOUSE_FILTER_STOP)
+
+func test_interact_action_is_bound_to_e() -> void:
+	assert_true(InputMap.has_action("interact"))
+	var has_e: bool = false
+	for input_event: InputEvent in InputMap.action_get_events("interact"):
+		if input_event is InputEventKey:
+			var key_event := input_event as InputEventKey
+			has_e = has_e or key_event.physical_keycode == KEY_E
+	assert_true(has_e)
+
+func test_front_gate_is_a_sliding_interactable() -> void:
+	var candidates: Array[Node] = scene.house_node.find_children("*", "Node3D", true, false)
+	var gate: ProceduralGate
+	for candidate in candidates:
+		if candidate is ProceduralGate:
+			gate = candidate as ProceduralGate
+			break
+	assert_not_null(gate)
+	var closed_x: float = gate.position.x
+	assert_true(gate.toggle())
+	assert_true(gate.is_open)
+	assert_almost_eq(gate.position.x, closed_x + gate.slide_distance, 0.001)
+	assert_true(gate.toggle())
+	assert_false(gate.is_open)
+	assert_almost_eq(gate.position.x, closed_x, 0.001)
+
+func test_main_door_is_interactable_and_toggles_hinge() -> void:
+	var doors: Array[Node] = scene.house_node.find_children("*", "Node3D", true, false)
+	var main_door: ProceduralDoor
+	for candidate in doors:
+		if candidate is ProceduralDoor:
+			var door := candidate as ProceduralDoor
+			if door.get_interaction_position().z < 4.0:
+				main_door = door
+				break
+	assert_not_null(main_door)
+	assert_true(main_door.toggle())
+	assert_true(main_door.is_open)
+	assert_true(main_door.rotation.y > 0.0)
+	assert_true(main_door.toggle())
+	assert_false(main_door.is_open)
+	assert_almost_eq(main_door.rotation.y, 0.0, 0.001)
+
+func test_interaction_ray_selects_front_gate_from_third_person_spawn() -> void:
+	assert_true(scene.camera_rig.is_third_person())
+	scene._update_camera_follow(1.0)
+	await get_tree().physics_frame
+	var target := scene._find_aimed_interactable()
+	assert_true(target is ProceduralGate)
+
+func test_interaction_command_opens_front_gate_from_third_person() -> void:
+	assert_true(scene.camera_rig.is_third_person())
+	scene._update_camera_follow(1.0)
+	await get_tree().physics_frame
+	var target := scene._find_aimed_interactable()
+	assert_true(target is ProceduralGate)
+	assert_true(scene._request_door_interaction())
+	assert_true((target as ProceduralGate).is_open)
+
+func test_e_key_dispatches_interaction_from_spawn() -> void:
+	scene._update_camera_follow(1.0)
+	await get_tree().physics_frame
+	var target := scene._find_aimed_interactable()
+	assert_true(target is ProceduralGate)
+	var key_event := InputEventKey.new()
+	key_event.physical_keycode = KEY_E
+	key_event.keycode = KEY_E
+	key_event.pressed = true
+	scene._input(key_event)
+	assert_true((target as ProceduralGate).is_open)
 
 func test_hud_snapshot_updates_from_player_state() -> void:
 	scene.player_system.player_state.health = 45.0

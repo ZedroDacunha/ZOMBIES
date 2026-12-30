@@ -10,6 +10,9 @@ var camera_rig: CameraRig
 
 var health_bar: ProgressBar
 var stamina_bar: ProgressBar
+var health_icon: HudIcon
+var stamina_icon: HudIcon
+var backpack_icon: HudIcon
 var crosshair: Label
 var inventory_button: Button
 var inventory_panel: PanelContainer
@@ -126,11 +129,11 @@ func _build_interface() -> void:
 
 	var hint := Label.new()
 	hint.name = "ControlsHint"
-	hint.text = "Mouse: Olhar  |  WASD: Mover  |  C: Câmera  |  Tab/I: Inventário  |  Esc: Mouse"
+	hint.text = "Mouse: Olhar  |  WASD: Mover  |  C: Câmera  |  E: Porta  |  Tab/I: Inventário  |  Esc: Mouse"
 	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	hint.offset_left = 16.0
 	hint.offset_top = 12.0
-	hint.offset_right = 620.0
+	hint.offset_right = 740.0
 	hint.offset_bottom = 34.0
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color(0.82, 0.84, 0.82, 0.72))
@@ -165,14 +168,14 @@ func _build_interface() -> void:
 	vitals.add_theme_constant_override("separation", 5)
 	vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vitals_anchor.add_child(vitals)
-	var health_row := _make_status_row("♥", true)
-	var stamina_row := _make_status_row("⚡", false)
+	var stamina_row := _make_status_row(HudIcon.Glyph.STAMINA, false)
+	var health_row := _make_status_row(HudIcon.Glyph.HEALTH, true)
 	vitals.add_child(stamina_row)
 	vitals.add_child(health_row)
 
 	inventory_button = Button.new()
 	inventory_button.name = "InventoryButton"
-	inventory_button.text = "▣  TAB / I"
+	inventory_button.text = ""
 	inventory_button.flat = true
 	inventory_button.focus_mode = Control.FOCUS_NONE
 	inventory_button.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -183,6 +186,22 @@ func _build_interface() -> void:
 	inventory_button.offset_bottom = -14.0
 	inventory_button.add_theme_font_size_override("font_size", 12)
 	inventory_button.add_theme_color_override("font_color", Color(0.84, 0.86, 0.82, 0.82))
+	var button_content := HBoxContainer.new()
+	button_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button_content.add_theme_constant_override("separation", 6)
+	button_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backpack_icon = HudIcon.new()
+	backpack_icon.glyph = HudIcon.Glyph.BACKPACK
+	backpack_icon.custom_minimum_size = Vector2(15.0, 15.0)
+	backpack_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button_content.add_child(backpack_icon)
+	var shortcut_label := Label.new()
+	shortcut_label.text = "TAB / I"
+	shortcut_label.add_theme_font_size_override("font_size", 12)
+	shortcut_label.add_theme_color_override("font_color", Color(0.84, 0.86, 0.82, 0.82))
+	shortcut_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button_content.add_child(shortcut_label)
+	inventory_button.add_child(button_content)
 	inventory_button.pressed.connect(_on_inventory_button_pressed)
 	root.add_child(inventory_button)
 
@@ -255,18 +274,15 @@ func _build_interface() -> void:
 
 	inventory_panel.visible = false
 
-func _make_status_row(icon_text: String, is_health: bool) -> HBoxContainer:
+func _make_status_row(icon_glyph: HudIcon.Glyph, is_health: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 7)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var icon := Label.new()
-	icon.text = icon_text
-	icon.custom_minimum_size = Vector2(15.0, 12.0)
-	icon.add_theme_font_size_override("font_size", 13)
-	icon.add_theme_color_override("font_color", Color(0.8, 0.82, 0.79, 0.76))
-	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var icon := HudIcon.new()
+	icon.glyph = icon_glyph
+	icon.custom_minimum_size = Vector2(16.0, 16.0)
+	icon.icon_color = Color(0.82, 0.84, 0.81, 0.84)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
 
@@ -296,9 +312,11 @@ func _make_status_row(icon_text: String, is_health: bool) -> HBoxContainer:
 
 	if is_health:
 		health_bar = bar
+		health_icon = icon
 		_health_fill_style = fill
 	else:
 		stamina_bar = bar
+		stamina_icon = icon
 		_stamina_fill_style = fill
 	return row
 

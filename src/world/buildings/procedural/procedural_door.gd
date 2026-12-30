@@ -1,22 +1,13 @@
-## Porta procedural com estado independente e dobradiça no nó raiz.
+## Porta procedural articulada por dobradiça.
 class_name ProceduralDoor
-extends Node3D
+extends ProceduralInteractable
 
-@export var open_angle_degrees: float = 95.0
-var is_open: bool = false
-var is_locked: bool = false
-
-func set_locked(locked: bool) -> void:
-	is_locked = locked
+@export_range(45.0, 180.0, 1.0) var open_angle_degrees: float = 95.0
 
 func set_open(open: bool) -> bool:
-	if open and is_locked:
+	if open == is_open:
+		return true
+	if not super.set_open(open):
 		return false
-	is_open = open
 	rotation.y = deg_to_rad(open_angle_degrees if is_open else 0.0)
-	set_meta("door_state", "open" if is_open else "closed")
-	set_meta("locked", is_locked)
 	return true
-
-func toggle() -> bool:
-	return set_open(not is_open)
