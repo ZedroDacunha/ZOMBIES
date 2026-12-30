@@ -122,3 +122,12 @@ func test_strafe_direction_is_perpendicular_to_view() -> void:
 	var right: Vector3 = rig.get_right_direction()
 	assert_almost_eq(forward.dot(right), 0.0, 0.0001)
 	assert_almost_eq(right.length(), 1.0, 0.0001)
+
+func test_toggle_keeps_pitch_even_when_modes_have_different_mouse_clamps() -> void:
+	rig.set_mode(CameraRig.Mode.FIRST_PERSON)
+	rig.apply_mouse_motion(Vector2(0.0, -100000.0))
+	assert_almost_eq(rig.pitch, deg_to_rad(85.0), 0.0001)
+	rig.toggle()
+	assert_almost_eq(rig.pitch, deg_to_rad(85.0), 0.0001)
+	rig.apply_mouse_motion(Vector2.ZERO)
+	assert_almost_eq(rig.pitch, deg_to_rad(75.0), 0.0001)
