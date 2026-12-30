@@ -20,6 +20,9 @@ extends Resource
 ## Estado do jogador gerado por este sistema.
 var player_state: PlayerState
 
+## Delta do último tick, usado pelo handler de movimento.
+var _simulation_delta: float = 1.0 / 60.0
+
 ## Constante de movimento: velocidade máxima (m/s) do jogador.
 const MAX_SPEED: float = 5.0
 
@@ -59,24 +62,25 @@ func _on_move_command(payload: Variant) -> void:
 	if cmd == null:
 		return
 	# Aplica rotação
-	rotation = atan2(cmd.direction.y, cmd.direction.x)
+	player_state.rotation = atan2(cmd.direction.y, cmd.direction.x)
 	# Calcula velocidade baseada na intensidade
 	var target_speed: float = MAX_SPEED * cmd.intensity
 	if cmd.intensity > 0.0 and player_state.is_alive():
-		if player_state.consume_stamina(STAMINA_DRAIN_PER_SEC * get_delta()):
+		if player_state.consume_stamina(STAMINA_DRAIN_PER_SEC * _simulation_delta):
 			player_state.speed = target_speed
 			# Move na direção do comando
 			var move_dir := cmd.direction.normalized()
-			player_state.position += move_dir * target_speed * get_delta()
+			player_state.position += move_dir * target_speed * _simulation_delta
 			event_bus.emit(EventBus.Channel.PLAYER, {"type": "moved", "position": player_state.position})
 	else:
 		# Parado: restaura estamina
-		player_state.restore_stamina(STAMINA_REGEN_PER_SEC * get_delta())
+		player_state.restore_stamina(STAMINA_REGEN_PER_SEC * _simulation_delta)
 		player_state.speed = 0.0
 
 ## Atualiza o estado do jogador a cada tick da simulação.
 ## Inclui degradação de fome/sede e eventos correspondentes.
 func update(delta: float) -> void:
+	_simulation_delta = delta
 	if not player_state.is_alive():
 		return
 	# Degradação de fome e sede
