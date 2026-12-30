@@ -442,6 +442,12 @@ func test_door_leaf_pivot_is_at_hinge_and_leaf_fits_inside_jambs() -> void:
 	assert_almost_eq(leaf_bounds.position.x, float(pivot.get_meta("hinge_u")), 0.001)
 	assert_true(leaf_bounds.position.x > float(entrance.get("x", 0.0)) - float(entrance.get("width", 0.9)) * 0.5)
 	assert_true(leaf_bounds.end.x < float(entrance.get("x", 0.0)) + float(entrance.get("width", 0.9)) * 0.5)
+	var front_panel := pivot.get_node("DoorPanel_0_0_0") as MeshInstance3D
+	var rear_panel := pivot.get_node("DoorPanel_1_0_0") as MeshInstance3D
+	assert_not_null(front_panel)
+	assert_not_null(rear_panel)
+	assert_true(float(front_panel.get_meta("wall_n_min")) > 0.045 * 0.5)
+	assert_true(float(rear_panel.get_meta("wall_n_max")) < -0.045 * 0.5)
 	assert_true(pivot.set_open(true))
 	assert_true(pivot.target_rotation_y < pivot.closed_rotation_y)
 	pivot._process(1.0)
