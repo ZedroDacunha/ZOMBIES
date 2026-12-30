@@ -188,3 +188,13 @@ func test_first_person_hides_local_visual() -> void:
 	scene._update_camera_mode()
 	assert_false(scene.player_visual.visible)
 	assert_eq(scene.spring_arm.spring_length, 0.0)
+
+func test_move_command_does_not_rotate_camera_rig() -> void:
+	var yaw_before: float = scene.camera_rig.yaw
+	var pitch_before: float = scene.camera_rig.pitch
+	var command := MoveCommand.new()
+	command.direction = Vector2.RIGHT
+	command.intensity = 1.0
+	scene._command_bus.dispatch("move", command)
+	assert_almost_eq(scene.camera_rig.yaw, yaw_before, 0.0001)
+	assert_almost_eq(scene.camera_rig.pitch, pitch_before, 0.0001)
