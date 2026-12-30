@@ -60,7 +60,7 @@ func _build_humanoid() -> void:
 	right_leg.position = Vector3(0.105, 0.56, 0.0)
 	add_child(right_leg)
 	_make_part(right_leg, "ThighAndShin", _capsule(0.095, 0.68), denim, Vector3(0.0, -0.08, 0.0))
-	_make_part(right_leg, "Boot", BoxMesh.new(), dark, Vector3(0.0, -0.55, -0.055))
+	_make_part(right_leg, "Boot", BoxMesh.new(), dark, Vector3(0.0, -0.44, -0.055))
 	(right_leg.get_node("Boot").mesh as BoxMesh).size = Vector3(0.19, 0.12, 0.30)
 
 	left_arm = Node3D.new()
