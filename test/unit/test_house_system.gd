@@ -24,6 +24,8 @@ func before_each() -> void:
 	system.setup(chunk_persistence, uuid_manager, plan_builder, mesh_builder, generator)
 
 func after_each() -> void:
+	if system != null:
+		system.clear()
 	var dir := DirAccess.open("user://test_house_system")
 	if dir != null:
 		dir.list_dir_begin()
