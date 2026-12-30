@@ -38,12 +38,12 @@ func build_casa_terrea(seed: int, building_uuid: String, lot_width: float = 12.0
 	_build_casa_terrea_layout(plan, lot_width, lot_depth)
 	return plan
 
-## Gera um plano de sobrado de 2 andares (SOBRADINHO_2_ANDARES).
+## Gera um plano de sobrado de 2 andares (SOBRADO_2_ANDARES).
 ## Versão simplificada — planta térrea + marcação de andar superior.
 func build_sobrado(seed: int, building_uuid: String, lot_width: float = 10.0, lot_depth: float = 12.0) -> HousePlan:
 	set_seed(seed)
 	var plan := HousePlan.new()
-	plan.typology = HousePlan.Typology.SOBRADINHO_2_ANDARES
+	plan.typology = HousePlan.Typology.SOBRADO_2_ANDARES
 	plan.seed = seed
 	plan.building_uuid = building_uuid
 	plan.lot_width = lot_width
