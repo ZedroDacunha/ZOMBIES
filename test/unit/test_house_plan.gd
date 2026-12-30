@@ -705,3 +705,32 @@ func test_boundary_walls_have_flush_coping_without_masonry_piers() -> void:
 			pier_count += 1
 	assert_eq(coping_count, plan.boundary_walls.size())
 	assert_eq(pier_count, 0)
+
+
+func test_roof_tiles_and_ridge_use_open_half_round_profiles() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var tiles := scene.get_node("RoofTilesLeft") as MultiMeshInstance3D
+	assert_not_null(tiles)
+	assert_not_null(tiles.multimesh)
+	var tile_mesh := tiles.multimesh.mesh as ArrayMesh
+	assert_not_null(tile_mesh)
+	assert_eq(tile_mesh.get_surface_count(), 1)
+	var tile_arrays: Array = tile_mesh.surface_get_arrays(0)
+	var tile_vertices: PackedVector3Array = tile_arrays[Mesh.ARRAY_VERTEX]
+	assert_true(tile_vertices.size() > 0)
+	for vertex: Vector3 in tile_vertices:
+		assert_true(vertex.z <= 0.001, "Telha deve ter perfil de meia-cana aberto para baixo")
+
+	var ridge := scene.get_node("RoofRidgeCap") as MeshInstance3D
+	assert_not_null(ridge)
+	var ridge_mesh := ridge.mesh as ArrayMesh
+	assert_not_null(ridge_mesh)
+	var ridge_arrays: Array = ridge_mesh.surface_get_arrays(0)
+	var ridge_vertices: PackedVector3Array = ridge_arrays[Mesh.ARRAY_VERTEX]
+	assert_true(ridge_vertices.size() > 0)
+	for vertex: Vector3 in ridge_vertices:
+		assert_true(vertex.z <= 0.001, "Cumeeira deve usar perfil de meia-cana, não cilindro fechado")
+	assert_eq(ridge.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
