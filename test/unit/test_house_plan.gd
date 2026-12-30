@@ -621,6 +621,7 @@ func test_finished_floor_mesh_is_level_with_foundation_collision_without_coplana
 	assert_almost_eq(tile_bounds.end.y, 0.14, 0.001)
 	assert_almost_eq(collision_top, 0.14, 0.001)
 	assert_almost_eq(foundation_bounds.end.y, 0.134, 0.001)
+	assert_almost_eq(foundation_bounds.position.y, -0.10, 0.001)
 	assert_true(foundation_bounds.end.y < tile_bounds.end.y)
 
 
@@ -679,3 +680,22 @@ func test_generated_wall_meshes_respect_outer_and_inner_metric_thickness() -> vo
 			assert_almost_eq(actual_thickness, 0.15, 0.001, "Divisória interna fora da espessura de 15 cm")
 	assert_true(outer_count >= 4)
 	assert_true(inner_count >= 3)
+
+
+func test_boundary_walls_have_flush_coping_without_masonry_piers() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var coping_count: int = 0
+	var pier_count: int = 0
+	for candidate: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		if candidate.name == "WallCoping":
+			coping_count += 1
+			var box := (candidate as MeshInstance3D).mesh as BoxMesh
+			assert_not_null(box)
+			assert_almost_eq(box.size.y, 0.06, 0.001)
+		if candidate.name.begins_with("MasonryPier_"):
+			pier_count += 1
+	assert_eq(coping_count, plan.boundary_walls.size())
+	assert_eq(pier_count, 0)
