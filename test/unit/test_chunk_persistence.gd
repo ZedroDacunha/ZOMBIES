@@ -21,9 +21,9 @@ func _cleanup() -> void:
 func test_chunk_state_set_get_has_remove() -> void:
 	var state := ChunkState.new()
 	state.chunk_id = "chunk_x0_y0"
-	state.set("door-uuid-1", {"broken": true})
+	state.set_entity_state("door-uuid-1", {"broken": true})
 	assert_true(state.has("door-uuid-1"))
-	var door_data: Dictionary = state.get("door-uuid-1")
+	var door_data: Dictionary = state.get_entity_state("door-uuid-1")
 	assert_eq(door_data.get("broken"), true)
 	state.remove("door-uuid-1")
 	assert_false(state.has("door-uuid-1"))
@@ -45,7 +45,7 @@ func test_save_and_load_roundtrip() -> void:
 	assert_eq(err, OK)
 	var loaded := persistence.load_chunk("chunk_x1_y2")
 	assert_eq(loaded.chunk_id, "chunk_x1_y2")
-	var window_data: Dictionary = loaded.get("window-7")
+	var window_data: Dictionary = loaded.get_entity_state("window-7")
 	assert_eq(window_data.get("broken"), true)
 	var loot_data: Dictionary = loaded.get("loot-3")
 	assert_eq(loot_data.get("item"), "water")
