@@ -311,7 +311,7 @@ func test_capsule_base_is_aligned_to_feet() -> void:
 func test_player_visual_rig_exists_and_faces_camera_yaw() -> void:
 	assert_true(scene.player_visual is PlayerVisual)
 	scene.camera_rig.yaw = 1.1
-	scene._physics_process(0.016)
+	scene._physics_process(1.0)
 	assert_almost_eq(scene.player_visual.rotation.y, 1.1, 0.001)
 	assert_not_null(scene.player_visual.get_node("RightArm/RightHandSocket"))
 
@@ -342,6 +342,58 @@ func test_move_command_does_not_rotate_camera_rig() -> void:
 	scene._command_bus.dispatch("move", command)
 	assert_almost_eq(scene.camera_rig.yaw, yaw_before, 0.0001)
 	assert_almost_eq(scene.camera_rig.pitch, pitch_before, 0.0001)
+
+func test_visual_yaw_initialized_to_camera_yaw() -> void:
+	# O corpo inicia com o yaw da câmera (alinhado ao olhar inicial).
+	assert_almost_eq(scene._visual_yaw, scene.camera_rig.yaw, 0.001)
+
+func test_lerp_angle_interpolates_shortest_path() -> void:
+	# De 0 a PI: t=0.5 → PI/2 (caminho curto), não 3*PI/2.
+	var result := scene._lerp_angle(0.0, PI, 0.5)
+	assert_true(is_equal_approx(result, PI / 2.0))
+
+func test_lerp_angle_identity_at_bounds() -> void:
+	# t=0 → from; t=1 → to.
+	assert_true(is_equal_approx(scene._lerp_angle(0.3, 1.2, 0.0), 0.3))
+	assert_true(is_equal_approx(scene._lerp_angle(0.3, 1.2, 1.0), 1.2))
+
+func test_body_yaw_maps_simulation_to_node3d_yaw() -> void:
+	# Rotação de simulação 0 (frente = +X) → yaw Node3D = -PI/2 (-Z local → +X).
+	assert_true(is_equal_approx(scene._body_yaw(0.0), -PI / 2.0))
+
+func test_update_visual_yaw_converges_to_camera_yaw_when_idle() -> void:
+	# Sem movimento, o corpo converge suavemente ao yaw da câmera.
+	scene._visual_yaw = 0.0
+	scene.camera_rig.yaw = 1.0
+	scene._update_visual_yaw(false, 1.0)
+	assert_true(is_equal_approx(scene.player_visual.rotation.y, 1.0))
+
+func test_update_visual_yaw_follows_movement_rotation_when_moving() -> void:
+	# Em movimento, o corpo gira para a rotação calculada pelo PlayerSystem.
+	# player_state.rotation = 0 (frente = +X) → body_yaw = -PI/2.
+	scene.player_system.player_state.rotation = 0.0
+	scene._visual_yaw = -PI / 2.0
+	scene._update_visual_yaw(true, 1.0)
+	assert_true(is_equal_approx(scene.player_visual.rotation.y, -PI / 2.0))
+
+func test_update_visual_yaw_is_smooth_over_ticks() -> void:
+	# A convergência é gradual: após poucos ticks, aproxima-se do alvo.
+	scene._visual_yaw = 0.0
+	scene.camera_rig.yaw = 1.0
+	for i in 30:
+		scene._update_visual_yaw(false, 0.016)
+	assert_true(absf(scene.player_visual.rotation.y - 1.0) < 0.05)
+
+func test_visual_yaw_returns_to_camera_yaw_after_movement() -> void:
+	# Após movimento, ao parar, o corpo volta ao yaw da câmera (wrap angular).
+	scene.player_system.player_state.rotation = 0.0
+	scene.camera_rig.yaw = 2.0
+	scene._visual_yaw = scene._body_yaw(0.0)
+	scene._update_visual_yaw(true, 1.0)  # em movimento → corpo na dir. movimento
+	scene._update_visual_yaw(false, 1.0)  # parado → volta ao yaw da câmera
+	var expected: float = wrapf(scene.camera_rig.yaw, -PI, PI)
+	var actual: float = wrapf(scene.player_visual.rotation.y, -PI, PI)
+	assert_true(is_equal_approx(actual, expected))
 
 func test_visual_boots_touch_ground_at_y_zero() -> void:
 	var left_boot := scene.player_visual.get_node("LeftLeg/Boot") as MeshInstance3D

@@ -25,9 +25,14 @@ var is_player_inside_house: bool = false
 @export var max_speed: float = 5.0
 @export_flags_3d_physics var anti_peek_collision_mask: int = 1
 
+## Suavidade da rotação do corpo para a direção do movimento (1/s).
+## Quanto maior, mais rápido o corpo vira para onde se move.
+const BODY_ROTATION_SMOOTH: float = 12.0
+
 var _event_bus: EventBus
 var _command_bus: CommandBus
 var _last_move_direction: Vector3 = Vector3.ZERO
+var _visual_yaw: float = 0.0
 var hud_system: HudSystem
 var hud_view: HudView
 
@@ -127,6 +132,7 @@ func _setup_systems() -> void:
 	camera_rig.yaw = PI
 	camera_rig.pitch = 0.0
 	camera_rig.camera_position = player_start
+	_visual_yaw = camera_rig.yaw
 	anti_peek_system = AntiPeekSystem.new()
 	anti_peek_system.occlusion_checker = Callable(self, "_is_visibility_path_clear")
 
@@ -437,7 +443,7 @@ func _physics_process(delta: float) -> void:
 	player_body.move_and_slide()
 
 	player_system.player_state.position = Vector2(player_body.position.x, player_body.position.z)
-	player_visual.rotation.y = camera_rig.yaw
+	_update_visual_yaw(input_vector.length() > 0.0, delta)
 	player_visual.animate(delta, Vector2(player_body.velocity.x, player_body.velocity.z).length(), max_speed)
 	_update_camera_follow(delta)
 	if hud_system != null and hud_view != null:
@@ -455,6 +461,26 @@ func _apply_camera_rotation() -> void:
 	if camera_pivot == null:
 		return
 	camera_pivot.rotation = Vector3(camera_rig.pitch, camera_rig.yaw, 0.0)
+
+## Atualiza a rotação do corpo visual com suavidade.
+## Quando em movimento, o corpo vira para a direção do movimento (rotação
+## calculada pelo PlayerSystem); quando parado, volta ao yaw da câmera.
+## A câmera permanece controlada exclusivamente pelo mouse — o WASD nunca
+## altera yaw/pitch da câmera, apenas a rotação do corpo.
+func _update_visual_yaw(moving: bool, delta: float) -> void:
+	var target_yaw: float = _body_yaw(player_system.player_state.rotation) if moving else camera_rig.yaw
+	_visual_yaw = _lerp_angle(_visual_yaw, target_yaw, minf(BODY_ROTATION_SMOOTH * delta, 1.0))
+	player_visual.rotation.y = _visual_yaw
+
+## Interpola dois ângulos no menor caminho (evitando voltas longas por PI).
+func _lerp_angle(from: float, to: float, t: float) -> float:
+	var diff: float = atan2(sin(to - from), cos(to - from))
+	return from + diff * t
+
+## Converte a rotação de simulação (atan2(dir.y, dir.x)) para o yaw visual
+## do Node3D, alinhando o -Z do corpo à direção de olhar.
+func _body_yaw(sim_rotation: float) -> float:
+	return atan2(-cos(sim_rotation), -sin(sim_rotation))
 
 func _update_camera_mode() -> void:
 	if spring_arm == null:
