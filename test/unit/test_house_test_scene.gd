@@ -385,13 +385,15 @@ func test_update_visual_yaw_is_smooth_over_ticks() -> void:
 	assert_true(absf(scene.player_visual.rotation.y - 1.0) < 0.05)
 
 func test_visual_yaw_returns_to_camera_yaw_after_movement() -> void:
-	# Após movimento, ao parar, o corpo volta ao yaw da câmera.
+	# Após movimento, ao parar, o corpo volta ao yaw da câmera (wrap angular).
 	scene.player_system.player_state.rotation = 0.0
 	scene.camera_rig.yaw = 2.0
 	scene._visual_yaw = scene._body_yaw(0.0)
 	scene._update_visual_yaw(true, 1.0)  # em movimento → corpo na dir. movimento
 	scene._update_visual_yaw(false, 1.0)  # parado → volta ao yaw da câmera
-	assert_true(is_equal_approx(scene.player_visual.rotation.y, 2.0))
+	var expected: float = wrapf(scene.camera_rig.yaw, -PI, PI)
+	var actual: float = wrapf(scene.player_visual.rotation.y, -PI, PI)
+	assert_true(is_equal_approx(actual, expected))
 
 func test_visual_boots_touch_ground_at_y_zero() -> void:
 	var left_boot := scene.player_visual.get_node("LeftLeg/Boot") as MeshInstance3D
