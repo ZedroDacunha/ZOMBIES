@@ -33,7 +33,7 @@ func build(
 	var roof_back: float = house_back + EAVE_OVERHANG
 	var roof_depth: float = roof_back - roof_front
 	var center_x: float = plan.lot_width * 0.5
-	var eave_y: float = plan.floor_height + 0.06
+	var eave_y: float = plan.floor_height
 	var pitch_angle: float = deg_to_rad(18.0)
 	var half_run: float = (right_eave_x - left_eave_x) * 0.5
 	var rise: float = half_run * tan(pitch_angle)
