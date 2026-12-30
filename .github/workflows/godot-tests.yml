@@ -37,21 +37,6 @@ jobs:
             exit 1
           fi
 
-      - name: Commit failure logs
-        if: failure()
-        run: |
-          set -euo pipefail
-          git config user.name "ci"
-          git config user.email "ci@example.com"
-          if [ -f smoke-test.log ]; then git add smoke-test.log; fi
-          if [ -f gut-test.log ]; then git add gut-test.log; fi
-          if git diff --cached --quiet; then
-            echo "Nenhum log para commitar."
-          else
-            git commit -m "ci(diag): logs de diagnóstico de falha"
-            git push origin HEAD:refs/heads/ci-smoke-logs
-          fi
-
       - name: Run GUT tests
         run: |
           set -euo pipefail
@@ -65,4 +50,19 @@ jobs:
           if grep -Eiq 'SCRIPT ERROR|Parse Error|Nothing was run|No test scripts found' "$LOG"; then
             echo "GUT encontrou erro de script ou não executou testes; falhando para evitar falso positivo."
             exit 1
+          fi
+
+      - name: Commit failure logs
+        if: failure()
+        run: |
+          set -euo pipefail
+          git config user.name "ci"
+          git config user.email "ci@example.com"
+          if [ -f smoke-test.log ]; then git add smoke-test.log; fi
+          if [ -f gut-test.log ]; then git add gut-test.log; fi
+          if git diff --cached --quiet; then
+            echo "Nenhum log para commitar."
+          else
+            git commit -m "ci(diag): logs de diagnóstico de falha"
+            git push origin HEAD:refs/heads/ci-smoke-logs
           fi
