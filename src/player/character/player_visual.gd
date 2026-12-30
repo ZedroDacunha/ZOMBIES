@@ -88,7 +88,16 @@ func _build_humanoid() -> void:
 	(get_node("Face").mesh as BoxMesh).size = Vector3(0.12, 0.09, 0.025)
 
 func set_first_person_hidden(hidden: bool) -> void:
-	visible = not hidden
+	# A malha local deixa de aparecer na lente, mas continua projetando sombra.
+	visible = true
+	var shadow_mode: GeometryInstance3D.ShadowCastingSetting = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if hidden
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	)
+	for node in find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		mesh_instance.cast_shadow = shadow_mode
 
 func animate(delta: float, planar_speed: float, max_speed: float) -> void:
 	speed_ratio = clampf(planar_speed / maxf(max_speed, 0.01), 0.0, 1.0)
