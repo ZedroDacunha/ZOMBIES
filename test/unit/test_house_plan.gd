@@ -147,7 +147,7 @@ func test_different_seeds_produce_different_layout() -> void:
 
 func test_sobrado_layout_has_two_floors() -> void:
 	var plan: HousePlan = builder.build_sobrado(42, "sob-1", 10.0, 12.0)
-	assert_eq(plan.typology, HousePlan.Typology.SOBRADINHO_2_ANDARES)
+	assert_eq(plan.typology, HousePlan.Typology.SOBRADO_2_ANDARES)
 	# Há cômodos em floor_level 0 (térreo) e floor_level > 0 (superior)
 	var has_upper: bool = false
 	for room in plan.rooms:
