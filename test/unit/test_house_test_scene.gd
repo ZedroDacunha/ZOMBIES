@@ -269,3 +269,50 @@ func test_wasd_movement_does_not_alter_camera_yaw() -> void:
 	scene._process(0.016)
 	assert_eq(scene.yaw, yaw_before)
 	assert_eq(scene.pitch, pitch_before)
+
+func test_lerp_angle_interpolates_shortest_path() -> void:
+	# _lerp_angle deve seguir o menor caminho entre dois ângulos.
+	# De 0 a PI: t=0.5 → PI/2 (curto), não 3*PI/2.
+	var result := scene._lerp_angle(0.0, PI, 0.5)
+	assert_true(is_equal_approx(result, PI / 2.0))
+
+func test_lerp_angle_identity_at_bounds() -> void:
+	# t=0 → from; t=1 → to.
+	assert_true(is_equal_approx(scene._lerp_angle(0.3, 1.2, 0.0), 0.3))
+	assert_true(is_equal_approx(scene._lerp_angle(0.3, 1.2, 1.0), 1.2))
+
+func test_body_rotation_initialized_to_zero() -> void:
+	# O corpo começa com rotação 0, igual ao yaw inicial do mouse.
+	assert_eq(scene._body_rotation, 0.0)
+
+func test_body_rotation_follows_movement_direction() -> void:
+	# Com WASD pressed, o corpo deve virar suavemente na direção do movimento.
+	# Simula input de "right" (D) e um tick: o corpo_rotation deve se mover
+	# na direção do yaw de movimento, enquanto o yaw da câmera permanece igual.
+	scene.yaw = 0.0
+	scene._body_rotation = 0.0
+	_set_move_action("move_right", true)
+	scene._process(0.5)
+	_set_move_action("move_right", false)
+	# D com yaw=0 → direção mundial +Z → yaw de movimento PI/2. O corpo deve
+	# ter virado para PI/2, enquanto o yaw da câmera permanece 0.
+	assert_true(is_equal_approx(scene._body_rotation, PI / 2.0, 0.01))
+	assert_eq(scene.yaw, 0.0)
+
+func test_body_rotation_returns_to_mouse_yaw_when_idle() -> void:
+	# Sem input de movimento, o corpo volta a girar para o yaw do mouse.
+	scene.yaw = 0.0
+	scene._body_rotation = 1.0
+	_set_all_move_actions(false)
+	scene._process(1.0)
+	assert_true(is_equal_approx(scene._body_rotation, 0.0, 0.01))
+
+func _set_move_action(action: StringName, pressed: bool) -> void:
+	# Ajuda: define estado de ação de movimento para o teste (sem depender do Input real).
+	Input.set_action_pressed(action, pressed)
+
+func _set_all_move_actions(pressed: bool) -> void:
+	Input.set_action_pressed("move_forward", pressed)
+	Input.set_action_pressed("move_backward", pressed)
+	Input.set_action_pressed("move_left", pressed)
+	Input.set_action_pressed("move_right", pressed)

@@ -51,6 +51,10 @@ const MOUSE_SENSITIVITY: float = 0.0025
 const MAX_PITCH_FIRST: float = 85.0 * PI / 180.0
 const MAX_PITCH_THIRD: float = 75.0 * PI / 180.0
 
+## Suavidade da rotação do corpo na direção do movimento (1/s).
+## Quanto maior, mais rápido o corpo vira para onde se move.
+const BODY_ROTATION_SMOOTH: float = 10.0
+
 ## Orientação da câmera controlada exclusivamente pelo mouse (não pelo WASD).
 ## yaw = ângulo de olhar no plano XZ; pitch = inclinação vertical.
 var yaw: float = 0.0
@@ -59,6 +63,11 @@ var pitch: float = 0.0
 ## True se o mouse está capturado (mouse-look ativo). Sincronizado com
 ## Input.get_mouse_mode() a cada tick e atualizado pelo clique esquerdo.
 var _mouse_captured: bool = false
+
+## Yaw atual do corpo visual (rotação suave na direção do movimento).
+## Diferente do yaw da câmera (controlado pelo mouse): o corpo vira para
+## onde se move, mas a câmera permanece no yaw do mouse.
+var _body_rotation: float = 0.0
 
 ## Inicializa a cena: monta ambiente, casa, jogador e câmera.
 func _ready() -> void:
@@ -260,8 +269,6 @@ func _process(delta: float) -> void:
 	_mouse_captured = Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
 	# Atualiza o PlayerSystem primeiro: define _simulation_delta e processa fome/sede.
 	player_system.update(delta)
-	# Orienta o corpo visual para o yaw do mouse (não para a direção de movimento).
-	player_system.player_state.rotation = yaw
 	# Movimento: monta direção do input no espaço do jogador (W = frente -Z, D = direita +X).
 	var dir := Vector2.ZERO
 	if Input.is_action_pressed("move_forward"):
@@ -284,10 +291,18 @@ func _process(delta: float) -> void:
 	cmd.direction = world_dir
 	cmd.intensity = 1.0 if moving else 0.0
 	_command_bus.dispatch("move", cmd)
-	# Atualiza o corpo 3D com a posição do jogador e rotação alinhada ao yaw.
+	# Rotação do corpo: vira suavemente para a direção do movimento (moving)
+	# ou volta ao yaw do mouse (parado). A câmera permanece no yaw do mouse.
+	if moving:
+		var move_yaw: float = atan2(world_dir.y, world_dir.x)
+		_body_rotation = _lerp_angle(_body_rotation, move_yaw, minf(BODY_ROTATION_SMOOTH * delta, 1.0))
+	else:
+		_body_rotation = _lerp_angle(_body_rotation, yaw, minf(BODY_ROTATION_SMOOTH * delta, 1.0))
+	player_system.player_state.rotation = _body_rotation
+	# Atualiza o corpo 3D com a posição do jogador e rotação alinhada ao corpo.
 	player_body.position.x = player_system.player_state.position.x
 	player_body.position.z = player_system.player_state.position.y
-	player_body.rotation.y = _body_yaw(yaw)
+	player_body.rotation.y = _body_yaw(_body_rotation)
 	# Atualiza a câmera via CameraRig (orientada pelo yaw do mouse).
 	var cam_pos := camera_rig.update_camera(
 		player_system.player_state.position,
@@ -311,6 +326,12 @@ func _process(delta: float) -> void:
 ## do Node3D, alinhando o -Z do corpo à direção de olhar.
 func _body_yaw(sim_rotation: float) -> float:
 	return atan2(-cos(sim_rotation), -sin(sim_rotation))
+
+## Interpola dois ângulos no menor caminho (evitando voltas longas por PI).
+## Retorna um valor entre from e to, aproximando-se com o fator t.
+func _lerp_angle(from: float, to: float, t: float) -> float:
+	var diff := atan2(sin(to - from), cos(to - from))
+	return from + diff * t
 
 ## Direção de olhar 3D a partir de yaw (plano XZ) e pitch (vertical).
 ## Para pitch=0, aponta para (cos(yaw), 0, sin(yaw)) no espaço 3D.
