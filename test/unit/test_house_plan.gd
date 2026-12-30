@@ -267,3 +267,14 @@ func test_mesh_builder_recognizes_door_openings() -> void:
 		if child.name.begins_with("Door_"):
 			door_count += 1
 	assert_eq(door_count, plan.doors.size())
+
+func test_procedural_door_has_independent_lock_and_open_state() -> void:
+	var door := ProceduralDoor.new()
+	door.set_locked(true)
+	assert_false(door.toggle())
+	assert_false(door.is_open)
+	door.set_locked(false)
+	assert_true(door.toggle())
+	assert_true(door.is_open)
+	assert_true(door.toggle())
+	assert_false(door.is_open)
