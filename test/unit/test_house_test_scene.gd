@@ -122,9 +122,9 @@ func test_camera_third_person_positioned_behind_player() -> void:
 	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
 	scene._process(0.1)
 	# Em 3ª pessoa, a câmera deve estar atrás do jogador (rot=0 → costas em -X).
-	var cam_x := scene.cam.position.x
-	var player_x := scene.player_body.position.x
-	assert_true(absf(cam_x - player_x) > 0.5)
+	var cam_z: float = scene.cam.global_position.z
+	var player_z: float = scene.player_body.global_position.z
+	assert_true(cam_z < player_z)
 
 func test_all_phase1_systems_integrated() -> void:
 	# Todos os sistemas da Fase 1 estão presentes na cena
@@ -161,3 +161,30 @@ func test_hud_label_exists() -> void:
 					has_label = true
 					break
 	assert_true(has_label)
+
+func test_capsule_base_is_aligned_to_feet() -> void:
+	var collision := scene.player_body.get_node("PlayerCollision") as CollisionShape3D
+	assert_almost_eq(collision.position.y - (collision.shape as CapsuleShape3D).height * 0.5, 0.0, 0.001)
+
+func test_player_visual_rig_exists_and_faces_camera_yaw() -> void:
+	assert_true(scene.player_visual is PlayerVisual)
+	scene.camera_rig.yaw = 1.1
+	scene._physics_process(0.016)
+	assert_almost_eq(scene.player_visual.rotation.y, 1.1, 0.001)
+	assert_not_null(scene.player_visual.get_node("RightArm/RightHandSocket"))
+
+func test_camera_mouse_orientation_survives_mode_toggle() -> void:
+	scene.camera_rig.yaw = 0.45
+	scene.camera_rig.pitch = deg_to_rad(20.0)
+	var expected_yaw: float = scene.camera_rig.yaw
+	var expected_pitch: float = scene.camera_rig.pitch
+	scene.camera_rig.toggle()
+	scene._update_camera_mode()
+	assert_almost_eq(scene.camera_rig.yaw, expected_yaw, 0.0001)
+	assert_almost_eq(scene.camera_rig.pitch, expected_pitch, 0.0001)
+
+func test_first_person_hides_local_visual() -> void:
+	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
+	scene._update_camera_mode()
+	assert_false(scene.player_visual.visible)
+	assert_eq(scene.spring_arm.spring_length, 0.0)
