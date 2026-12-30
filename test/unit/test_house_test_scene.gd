@@ -121,10 +121,10 @@ func test_process_with_no_movement_keeps_player_alive() -> void:
 func test_camera_third_person_positioned_behind_player() -> void:
 	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
 	scene._process(0.1)
-	# Em 3ª pessoa, a câmera deve estar atrás do jogador
-	var cam_z := scene.cam.position.z
-	var player_z := scene.player_body.position.z
-	assert_true(absf(cam_z - player_z) > 0.5)
+	# Em 3ª pessoa, a câmera deve estar atrás do jogador (rot=0 → costas em -X).
+	var cam_x := scene.cam.position.x
+	var player_x := scene.player_body.position.x
+	assert_true(absf(cam_x - player_x) > 0.5)
 
 func test_all_phase1_systems_integrated() -> void:
 	# Todos os sistemas da Fase 1 estão presentes na cena

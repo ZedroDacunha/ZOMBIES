@@ -126,8 +126,8 @@ func _setup_systems() -> void:
 	# CameraRig
 	camera_rig = CameraRig.new()
 	camera_rig.mode = CameraRig.Mode.THIRD_PERSON
-	# Inicializa a posição da câmera na posição inicial (evita lerp do origin no 1º tick).
-	camera_rig.camera_position = player_start
+	# Inicializa a posição da câmera no alvo do 3ª pessoa (evita lerp do origin no 1º tick).
+	camera_rig.camera_position = camera_rig.compute_camera_position(player_start, 0.0)
 
 	# Armazena para acesso dos métodos
 	_event_bus = event_bus
