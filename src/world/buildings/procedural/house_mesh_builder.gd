@@ -299,6 +299,14 @@ func _build_interactive_elements(root: Node3D, plan: HousePlan) -> void:
 			gate.material_override = metal_material
 			gate.position.y = height * 0.5
 			node.add_child(gate)
+			var gate_body := StaticBody3D.new()
+			var gate_shape := BoxShape3D.new()
+			gate_shape.size = gate_box.size
+			var gate_collision := CollisionShape3D.new()
+			gate_collision.shape = gate_shape
+			gate_collision.position.y = height * 0.5
+			gate_body.add_child(gate_collision)
+			node.add_child(gate_body)
 		elif element_type == "switch":
 			node.add_child(Marker3D.new())
 		elif element_type == "guarda_corpo":
