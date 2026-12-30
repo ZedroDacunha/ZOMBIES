@@ -423,7 +423,7 @@ func test_interior_volume_is_built_from_plan_anchor() -> void:
 	assert_true(scene.interior_volume is HouseInteriorVolume)
 	assert_eq(scene.interior_volume.collision_layer, 0)
 	assert_true(scene.interior_volume.monitoring)
-	assert_true(scene.interior_volume.collision_mask & 1)
+	assert_eq(scene.interior_volume.collision_mask & 1, 1)
 
 func test_interior_volume_emits_enter_and_exit_world_events() -> void:
 	var world_events: Array[Dictionary] = []
@@ -450,12 +450,13 @@ func test_house_scene_unload_reload_preserves_open_door() -> void:
 			break
 	assert_not_null(door)
 	assert_true(door.set_open(true))
+	var door_uuid: String = door.persistent_uuid
 	assert_eq(scene.unload_house(), OK)
 	assert_null(scene.house_node)
 	assert_true(scene.reload_house())
 	var restored: ProceduralDoor
 	for candidate: Node in scene.house_node.find_children("*", "Node3D", true, false):
-		if candidate is ProceduralDoor and (candidate as ProceduralDoor).persistent_uuid == door.persistent_uuid:
+		if candidate is ProceduralDoor and (candidate as ProceduralDoor).persistent_uuid == door_uuid:
 			restored = candidate as ProceduralDoor
 			break
 	assert_not_null(restored)

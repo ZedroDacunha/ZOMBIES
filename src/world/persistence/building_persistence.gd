@@ -53,7 +53,10 @@ func update_element(element_key: String, new_state: Dictionary) -> bool:
 	if not modifications.has(element_key):
 		return false
 	var entry: Dictionary = modifications[element_key]
-	entry["state"] = new_state.duplicate(true)
+	var current_state: Dictionary = entry.get("state", {}).duplicate(true)
+	for key: Variant in new_state:
+		current_state[key] = new_state[key]
+	entry["state"] = current_state
 	modifications[element_key] = entry
 	return true
 
