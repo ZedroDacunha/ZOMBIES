@@ -15,7 +15,7 @@ func before_each() -> void:
 	scene = HouseTestScene.new()
 	scene.house_seed = 42
 	scene.building_id = "casa_teste_01"
-	scene.player_start = Vector2(6.0, 7.0)
+	scene.player_start = Vector2(3.0, 6.0)
 	add_child(scene)
 
 func after_each() -> void:
@@ -67,8 +67,8 @@ func test_player_body_has_collision() -> void:
 
 func test_player_body_positioned_at_start() -> void:
 	# Posição inicial do jogador (plano XZ → Vector3)
-	assert_eq(scene.player_body.position.x, 6.0)
-	assert_eq(scene.player_body.position.z, 7.0)
+	assert_eq(scene.player_body.position.x, 3.0)
+	assert_eq(scene.player_body.position.z, 6.0)
 
 func test_camera_created_and_current() -> void:
 	assert_true(scene.cam is Camera3D)
