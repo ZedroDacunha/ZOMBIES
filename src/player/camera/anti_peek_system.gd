@@ -48,7 +48,7 @@ func is_in_fov(player_pos: Vector2, player_rot: float, entity_pos: Vector2) -> b
 		return true
 	var entity_angle: float = to_entity.angle()
 	var angle_diff: float = abs(_angle_difference(player_rot, entity_angle))
-	return angle_diff <= field_of_view / 2.0
+	return angle_diff <= field_of_view / 2.0 or is_equal_approx(angle_diff, field_of_view / 2.0)
 
 ## Verifica se uma entidade é visível para o jogador.
 ## Em 1ª pessoa, todas as entidades dentro do FOV são visíveis

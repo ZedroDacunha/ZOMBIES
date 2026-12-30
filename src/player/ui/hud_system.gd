@@ -80,4 +80,3 @@ func is_stamina_low() -> bool:
 func reset() -> void:
 	inventory_open = false
 	hud_data.reset()
-	update()

@@ -60,9 +60,12 @@ func _setup_environment() -> void:
 	# Ambiente: céu azul claro
 	var env := Environment.new()
 	var sky := Sky.new()
-	sky.sky_top_color = Color(0.25, 0.5, 0.85)
-	sky.sky_horizon_color = Color(0.7, 0.82, 0.92)
-	sky.sky_sun_color = Color(1, 0.95, 0.8)
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.25, 0.5, 0.85)
+	sky_material.sky_horizon_color = Color(0.7, 0.82, 0.92)
+	sky_material.ground_bottom_color = Color(0.18, 0.22, 0.16)
+	sky_material.ground_horizon_color = Color(0.55, 0.62, 0.48)
+	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 
@@ -72,30 +75,24 @@ func _setup_environment() -> void:
 
 	# Iluminação: luz solar direcional
 	var sun := DirectionalLight3D.new()
-	sun.transformation = Transform3D(
-		Vector3(0.4, 0.8, 0.4).normalized(),
-		Vector3.ZERO,
-		Vector3.ZERO,
-		Vector3.ZERO,
-	)
+	sun.rotation = Vector3(deg_to_rad(-45.0), deg_to_rad(30.0), 0.0)
 	sun.light_energy = 1.2
 	add_child(sun)
 
-	# Luz ambiente para não ficar escuro
-	var ambient := AmbientLight3D.new()
-	ambient.light_energy = 0.4
-	add_child(ambient)
+	# Luz ambiente é configurada no Environment (não existe nó AmbientLight3D).
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.72, 0.74, 0.78)
+	env.ambient_light_energy = 0.55
 
-	# Chão: plano grande visível (garantia de que algo renderiza)
+	# Chão: PlaneMesh já é horizontal no plano XZ por padrão.
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(100.0, 100.0)
 	ground.mesh = plane
-	ground.rotation.x = -PI / 2.0
 	var gmat := StandardMaterial3D.new()
 	gmat.albedo_color = Color(0.3, 0.45, 0.25)  # verde gramado
 	gmat.roughness = 0.9
-	ground.material = gmat
+	ground.material_override = gmat
 	add_child(ground)
 
 ## Cria e configura os sistemas (HouseSystem, PlayerSystem, CameraRig).
@@ -162,7 +159,7 @@ func _build_player() -> void:
 	mesh.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.2, 0.5, 0.9)
-	mesh.material = mat
+	mesh.material_override = mat
 	mesh.position.y = 0.85  # centro da caixa
 	player_body.add_child(mesh)
 
@@ -185,7 +182,7 @@ func _build_camera() -> void:
 	cam.position = Vector3(player_start.x, 2.0, player_start.y + 4.0)
 	cam.fov = 70.0
 	add_child(cam)
-	make_current()
+	cam.make_current()
 
 ## Cria o HUD minimalista (Label de status) em CanvasLayer.
 ## Serve como indicador visual de que a cena está rodando, mesmo
@@ -196,9 +193,10 @@ func _build_hud() -> void:
 
 	var label := Label.new()
 	label.text = "ZOMBIES - WASD mover | C troca câmera"
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	label.position = Vector2(size.x / 2.0, 20.0)
+	# HouseTestScene é Node3D e não possui size; posiciona o HUD com margem fixa.
+	label.position = Vector2(16.0, 20.0)
 	label.add_theme_font_size_override("font_size", 20)
 	canvas.add_child(label)
 
@@ -213,15 +211,15 @@ func _setup_input() -> void:
 			InputMap.add_action(action)
 	# Mapeia teclas (se não já mapeadas no project.godot)
 	if not InputMap.action_has_event("move_forward", InputEventKey.new()):
-		_map_key("move_forward", Key.W)
+		_map_key("move_forward", KEY_W)
 	if not InputMap.action_has_event("move_backward", InputEventKey.new()):
-		_map_key("move_backward", Key.S)
+		_map_key("move_backward", KEY_S)
 	if not InputMap.action_has_event("move_left", InputEventKey.new()):
-		_map_key("move_left", Key.A)
+		_map_key("move_left", KEY_A)
 	if not InputMap.action_has_event("move_right", InputEventKey.new()):
-		_map_key("move_right", Key.D)
+		_map_key("move_right", KEY_D)
 	if not InputMap.action_has_event("toggle_camera", InputEventKey.new()):
-		_map_key("toggle_camera", Key.C)
+		_map_key("toggle_camera", KEY_C)
 
 ## Mapeia uma tecla para uma ação no InputMap.
 func _map_key(action: String, key: Key) -> void:

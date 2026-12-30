@@ -96,7 +96,7 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 		box.size = Vector3(w, 0.02, d)
 		mesh_inst.mesh = box
 		mesh_inst.position = Vector3(x, -0.01, z)
-		mesh_inst.material = floor_material
+		mesh_inst.material_override = floor_material
 		root.add_child(mesh_inst)
 
 ## Constroi os muros externos com colisão.
@@ -123,7 +123,7 @@ func _build_wall_box(root: Node3D, wall: Dictionary, plan: HousePlan, mat: Stand
 	box.size = Vector3(w, h, d)
 	mesh_inst.mesh = box
 	mesh_inst.position = Vector3(x, h / 2.0, z)
-	mesh_inst.material = mat
+	mesh_inst.material_override = mat
 	root.add_child(mesh_inst)
 
 	# Colisão estática limpa
@@ -144,7 +144,7 @@ func _build_roof(root: Node3D, plan: HousePlan) -> void:
 	box.size = Vector3(plan.lot_width, 0.1, plan.lot_depth)
 	mesh_inst.mesh = box
 	mesh_inst.position = Vector3(plan.lot_width / 2.0, roof_h, plan.lot_depth / 2.0)
-	mesh_inst.material = roof_material
+	mesh_inst.material_override = roof_material
 	root.add_child(mesh_inst)
 
 ## Constroi portas como elementos interativos (corpo + colisão).
@@ -169,7 +169,7 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(w, h, 0.05)
 		mesh_inst.mesh = box
-		mesh_inst.material = wall_material
+		mesh_inst.material_override = wall_material
 		door_node.add_child(mesh_inst)
 
 		# Colisão da porta (fina, para bloquear passagem quando fechada)
@@ -199,7 +199,7 @@ func _build_windows(root: Node3D, plan: HousePlan) -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(w, h, 0.02)
 		glass.mesh = box
-		glass.material = glass_material
+		glass.material_override = glass_material
 		win_node.add_child(glass)
 
 		# Grade de proteção (metálica, separada da parede)
@@ -207,7 +207,7 @@ func _build_windows(root: Node3D, plan: HousePlan) -> void:
 		var frame_box := BoxMesh.new()
 		frame_box.size = Vector3(w + 0.1, h + 0.1, 0.03)
 		frame.mesh = frame_box
-		frame.material = metal_material
+		frame.material_override = metal_material
 		frame.position.z = -0.02
 		win_node.add_child(frame)
 
@@ -241,7 +241,7 @@ func _build_portao(node: Node3D, elem: Dictionary) -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(w, h, 0.04)
 	mesh.mesh = box
-	mesh.material = metal_material
+	mesh.material_override = metal_material
 	mesh.position.y = h / 2.0
 	node.add_child(mesh)
 
@@ -253,7 +253,7 @@ func _build_guarda_corpo(node: Node3D, elem: Dictionary) -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(w, h, 0.03)
 	mesh.mesh = box
-	mesh.material = metal_material
+	mesh.material_override = metal_material
 	mesh.position.y = h / 2.0
 	node.add_child(mesh)
 

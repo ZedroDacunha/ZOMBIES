@@ -20,7 +20,13 @@ func after_each() -> void:
 	# Limpa o diretório de teste
 	var dir := DirAccess.open("user://test_building_persist")
 	if dir != null:
-		dir.remove_tree("user://test_building_persist")
+		dir.list_dir_begin()
+		var file_name: String = dir.get_next()
+		while file_name != "":
+			if not dir.current_is_dir():
+				dir.remove(file_name)
+			file_name = dir.get_next()
+		dir.list_dir_end()
 	persistence = null
 	chunk_persistence = null
 	uuid_manager = null

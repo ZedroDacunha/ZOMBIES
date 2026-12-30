@@ -38,12 +38,12 @@ func build_casa_terrea(seed: int, building_uuid: String, lot_width: float = 12.0
 	_build_casa_terrea_layout(plan, lot_width, lot_depth)
 	return plan
 
-## Gera um plano de sobrado de 2 andares (SOBRADINHO_2_ANDARES).
+## Gera um plano de sobrado de 2 andares (SOBRADO_2_ANDARES).
 ## Versão simplificada — planta térrea + marcação de andar superior.
 func build_sobrado(seed: int, building_uuid: String, lot_width: float = 10.0, lot_depth: float = 12.0) -> HousePlan:
 	set_seed(seed)
 	var plan := HousePlan.new()
-	plan.typology = HousePlan.Typology.SOBRADINHO_2_ANDARES
+	plan.typology = HousePlan.Typology.SOBRADO_2_ANDARES
 	plan.seed = seed
 	plan.building_uuid = building_uuid
 	plan.lot_width = lot_width
@@ -136,14 +136,14 @@ func _build_casa_terrea_layout(plan: HousePlan, lot_width: float, lot_depth: flo
 		{"x": lot_width * 0.25, "z": front_strip + build_depth * 0.75, "w": lot_width * 0.25, "d": build_depth * 0.2},
 	]
 	for i in room_names.size():
-		var pos := positions[i]
+		var pos: Dictionary = positions[i]
 		plan.rooms.append({
 			"uuid": _uuids.generate(),
 			"name": room_names[i],
-			"x": pos.x,
-			"z": pos.z,
-			"width": pos.w,
-			"depth": pos.d,
+			"x": pos["x"],
+			"z": pos["z"],
+			"width": pos["w"],
+			"depth": pos["d"],
 			"floor_level": 0.0,
 		})
 
@@ -218,17 +218,17 @@ func _build_sobrado_layout(plan: HousePlan, lot_width: float, lot_depth: float) 
 	{"x": lot_width * 0.5, "z": lot_depth - 1.5, "w": lot_width * 0.5, "d": 1.0},
 	]
 	for i in room_names.size():
-		var pos := positions[i]
+		var pos: Dictionary = positions[i]
 		var floor_level: float = 0.0
 		if i >= 4:
 			floor_level = plan.floor_height  # andar superior
 		plan.rooms.append({
 			"uuid": _uuids.generate(),
 			"name": room_names[i],
-			"x": pos.x,
-			"z": pos.z,
-			"width": pos.w,
-			"depth": pos.d,
+			"x": pos["x"],
+			"z": pos["z"],
+			"width": pos["w"],
+			"depth": pos["d"],
 			"floor_level": floor_level,
 		})
 
@@ -263,7 +263,7 @@ func _build_sobrado_layout(plan: HousePlan, lot_width: float, lot_depth: float) 
 ## Adiciona uma porta ao plano.
 ## axis: 0 = abertura no eixo X (porta em parede paralela ao eixo Z),
 ##       1 = abertura no eixo Z (porta em parede paralela ao eixo X).
-func _add_door(plan: HousePlan, name: String, x: float, z: float, width: float, height: float, door_type: String, room_a: int, room_b: int, axis: int) -> void:
+func _add_door(plan: HousePlan, name: String, x: float, z: float, width: float, height: float, door_type: String, room_a: Variant, room_b: Variant, axis: int) -> void:
 	plan.doors.append({
 		"uuid": _uuids.generate(),
 		"name": name,

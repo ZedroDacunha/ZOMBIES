@@ -11,19 +11,25 @@
 extends "res://addons/gut/test.gd"
 
 var builder: HousePlanBuilder
+var generated_scenes: Array[Node3D] = []
 
 func before_each() -> void:
 	builder = HousePlanBuilder.new()
 
 func after_each() -> void:
+	for generated_scene in generated_scenes:
+		if is_instance_valid(generated_scene):
+			remove_child(generated_scene)
+			generated_scene.free()
+	generated_scenes.clear()
 	builder = null
 
-func _build_terrea(seed: int = 42, uuid: String = "house-uuid-1") -> HousePlan:
-	return builder.build_casa_terrea(seed, uuid, 12.0, 14.0)
+func _build_terrea(seed: int = 42, uuid: String = "house-uuid-1", lot_width: float = 12.0, lot_depth: float = 14.0) -> HousePlan:
+	return builder.build_casa_terrea(seed, uuid, lot_width, lot_depth)
 
 func test_build_casa_terrea_returns_house_plan() -> void:
 	var plan: HousePlan = _build_terrea()
-	assert_is_inst(plan, HousePlan)
+	assert_true(plan is HousePlan)
 	assert_false(plan.is_empty())
 
 func test_plan_sets_typology_and_seed() -> void:
@@ -147,7 +153,7 @@ func test_different_seeds_produce_different_layout() -> void:
 
 func test_sobrado_layout_has_two_floors() -> void:
 	var plan: HousePlan = builder.build_sobrado(42, "sob-1", 10.0, 12.0)
-	assert_eq(plan.typology, HousePlan.Typology.SOBRADINHO_2_ANDARES)
+	assert_eq(plan.typology, HousePlan.Typology.SOBRADO_2_ANDARES)
 	# Há cômodos em floor_level 0 (térreo) e floor_level > 0 (superior)
 	var has_upper: bool = false
 	for room in plan.rooms:
@@ -166,8 +172,8 @@ func test_sobrado_has_garage_and_sacada() -> void:
 
 func test_get_room_by_name() -> void:
 	var plan: HousePlan = _build_terrea()
-	var sala := plan.get_room_by_name("sala")
-	assert_is_inst(sala, Dictionary)
+	var sala: Variant = plan.get_room_by_name("sala")
+	assert_true(typeof(sala) == TYPE_DICTIONARY)
 	assert_eq(sala.get("name"), "sala")
 
 func test_reset_clears_plan() -> void:
@@ -181,17 +187,21 @@ func test_mesh_builder_builds_node3d() -> void:
 	var plan: HousePlan = _build_terrea()
 	var mesh_builder := HouseMeshBuilder.new()
 	var scene: Node3D = mesh_builder.build(plan)
-	assert_is_inst(scene, Node3D)
+	add_child(scene)
+	generated_scenes.append(scene)
+	assert_true(scene is Node3D)
 	assert_false(scene.get_children().is_empty())
 
 func test_mesh_builder_scene_has_walls_and_doors() -> void:
 	var plan: HousePlan = _build_terrea()
 	var mesh_builder := HouseMeshBuilder.new()
 	var scene: Node3D = mesh_builder.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
 	var has_wall: bool = false
 	var has_door: bool = false
 	for child in scene.get_children():
-		if child is MeshInstance3D and child.name.begins_with("Door_"):
+		if child is Node3D and child.name.begins_with("Door_"):
 			has_door = true
 		if child is StaticBody3D:
 			has_wall = true
@@ -202,6 +212,8 @@ func test_mesh_builder_anchors_are_markers() -> void:
 	var plan: HousePlan = _build_terrea()
 	var mesh_builder := HouseMeshBuilder.new()
 	var scene: Node3D = mesh_builder.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
 	var has_marker: bool = false
 	for child in scene.get_children():
 		if child is Marker3D and child.name.begins_with("Anchor_"):

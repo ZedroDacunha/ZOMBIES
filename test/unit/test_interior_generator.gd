@@ -14,7 +14,7 @@ func after_each() -> void:
 
 func test_generate_returns_interior_layout() -> void:
 	var layout: InteriorLayout = generator.generate(42, InteriorGenerator.Typology.CASA_MURADA)
-	assert_is_inst(layout, InteriorLayout)
+	assert_true(layout is InteriorLayout)
 	assert_false(layout.is_empty())
 
 func test_same_seed_produces_same_layout() -> void:

@@ -3,16 +3,15 @@ name: Deploy Web (GitHub Pages)
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-  issues: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -31,15 +30,17 @@ jobs:
           chmod +x godot_bin/Godot_v4.7.2-stable_linux.x86_64
 
       - name: Import project
+        id: import_project
         run: |
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path .
 
       - name: Install export templates
-        continue-on-error: true
+        id: install_templates
         run: |
           TEMPLATES_DIR="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          set -euo pipefail
           mkdir -p "$TEMPLATES_DIR"
-          curl -L -o templates.tpz \
+          curl -fL -o templates.tpz \
             "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz" 2>&1 | tee /tmp/install.log
           echo "=== Conteúdo do .tpz (entradas web) ===" >> /tmp/install.log
           unzip -l templates.tpz | grep -i web >> /tmp/install.log 2>&1
@@ -51,50 +52,68 @@ jobs:
           echo "=== Pasta de templates após extração ===" >> /tmp/install.log
           ls -la "$TEMPLATES_DIR" >> /tmp/install.log 2>&1
           find "$TEMPLATES_DIR" -name "web_nothreads*" >> /tmp/install.log 2>&1
+          test -n "$(find "$TEMPLATES_DIR" -maxdepth 1 -name 'web_nothreads*.zip' -print -quit)"
 
       - name: Export Web
-        continue-on-error: true
+        id: export_web
         run: |
-          set -o pipefail
+          set -euo pipefail
           mkdir -p web
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
             --export-release "Web" web/index.html 2>&1 | tee /tmp/export.log
-          # Não falha o job aqui — o passo seguinte verifica o resultado
+          # Confirma que todos os arquivos essenciais do runtime foram gerados.
+          test -s web/index.html
+          test -s web/index.js
+          test -s web/index.wasm
+          test -s web/index.pck
 
       - name: Report export status
+        if: always()
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMPORT_OUTCOME: ${{ steps.import_project.outcome }}
+          TEMPLATES_OUTCOME: ${{ steps.install_templates.outcome }}
+          EXPORT_OUTCOME: ${{ steps.export_web.outcome }}
         run: |
-          if [ -f web/index.html ]; then
+          set -euo pipefail
+          {
+            echo "## Web export validation"
+            echo "- Project import: $IMPORT_OUTCOME"
+            echo "- Export templates: $TEMPLATES_OUTCOME"
+            echo "- Web export: $EXPORT_OUTCOME"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$IMPORT_OUTCOME" = "success" ] && \
+             [ "$TEMPLATES_OUTCOME" = "success" ] && \
+             [ "$EXPORT_OUTCOME" = "success" ] && \
+             test -s web/index.html && test -s web/index.js && \
+             test -s web/index.wasm && test -s web/index.pck; then
             echo "Export Web OK"
-            echo "### Export Web OK" >> $GITHUB_STEP_SUMMARY
+            echo "### Export Web OK" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "Export Web FALHOU — logs abaixo"
-            echo "### Export Web falhou" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            echo "--- Install templates ---" >> $GITHUB_STEP_SUMMARY
-            cat /tmp/install.log >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "(sem log de install)" >> $GITHUB_STEP_SUMMARY
-            echo "--- Export ---" >> $GITHUB_STEP_SUMMARY
-            cat /tmp/export.log >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "(sem log de export)" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            printf 'Erro da exportação Web:\n\n```\n' > /tmp/issue_body.md
-            cat /tmp/install.log >> /tmp/issue_body.md 2>/dev/null
-            printf '\n--- Export ---\n' >> /tmp/issue_body.md
-            cat /tmp/export.log >> /tmp/issue_body.md 2>/dev/null
-            printf '\n```\n' >> /tmp/issue_body.md
-            gh issue create --title "Export Web falhou no deploy" --body-file /tmp/issue_body.md
+            echo "Export Web falhou — logs abaixo"
+            echo "### Export Web falhou" >> "$GITHUB_STEP_SUMMARY"
+            for log_file in /tmp/install.log /tmp/export.log; do
+              if [ -f "$log_file" ]; then
+                echo '```text' >> "$GITHUB_STEP_SUMMARY"
+                cat "$log_file" >> "$GITHUB_STEP_SUMMARY"
+                echo '```' >> "$GITHUB_STEP_SUMMARY"
+              fi
+            done
             exit 1
           fi
 
       - name: Upload Pages artifact
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: web
 
   deploy:
     needs: export
-    if: success()
+    if: success() && github.event_name != 'pull_request'
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages
