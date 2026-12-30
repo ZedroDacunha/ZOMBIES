@@ -49,7 +49,7 @@ func test_third_person_camera_direction_follows_rotation() -> void:
 	var pos: Vector2 = Vector2(10.0, 5.0)
 	var rot: float = -1.5708
 	var result: Vector2 = rig.compute_camera_position(pos, rot)
-	assert_eq(result.x, pos.x, 0.01)
+	assert_almost_eq(result.x, pos.x, 0.01)
 	assert_true(result.y > pos.y)
 
 func test_update_camera_lerps_to_target() -> void:
@@ -57,8 +57,8 @@ func test_update_camera_lerps_to_target() -> void:
 	var pos: Vector2 = Vector2(10.0, 5.0)
 	# Primeiro update: posição inicial deve ser o alvo (lerp de 0 a 1)
 	var result: Vector2 = rig.update_camera(pos, 0.0, 1.0)
-	assert_eq(result.x, pos.x - rig.third_person_distance, 0.01)
-	assert_eq(result.y, pos.y, 0.01)
+	assert_almost_eq(result.x, pos.x - rig.third_person_distance, 0.01)
+	assert_almost_eq(result.y, pos.y, 0.01)
 
 func test_update_camera_smooth_transition() -> void:
 	rig.set_mode(CameraRig.Mode.THIRD_PERSON)
@@ -77,4 +77,4 @@ func test_update_camera_completes_with_large_delta() -> void:
 	rig.update_camera(pos, 0.0, 1.0)
 	var new_pos: Vector2 = Vector2(20.0, 5.0)
 	var result: Vector2 = rig.update_camera(new_pos, 0.0, 100.0)
-	assert_eq(result.x, new_pos.x - rig.third_person_distance, 0.01)
+	assert_almost_eq(result.x, new_pos.x - rig.third_person_distance, 0.01)

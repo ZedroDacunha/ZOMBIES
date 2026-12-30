@@ -58,7 +58,7 @@ func setup(
 ## Retorna o HouseState criado. Se o building_id já existir, retorna o existente.
 func create_house(descriptor: HouseDescriptor) -> HouseState:
 	if descriptor == null or descriptor.building_id.is_empty():
-		push_error("HouseSystem: descriptor inválido")
+		push_warning("HouseSystem: descriptor inválido")
 		return null
 	if _houses.has(descriptor.building_id):
 		return _houses[descriptor.building_id]
@@ -102,7 +102,7 @@ func _build_plan(descriptor: HouseDescriptor) -> HousePlan:
 	var seed: int = descriptor.seed
 	if seed == 0:
 		seed = descriptor.building_id.hash()
-	if descriptor.typology == InteriorGenerator.Typology.SOBRADINHO_2_ANDARES or descriptor.typology == HousePlan.Typology.SOBRADINHO_2_ANDARES:
+	if descriptor.typology == InteriorGenerator.Typology.SOBRADINHO or descriptor.typology == HousePlan.Typology.SOBRADO_2_ANDARES:
 		return plan_builder.build_sobrado(seed, descriptor.building_uuid, descriptor.lot_width, descriptor.lot_depth)
 	return plan_builder.build_casa_terrea(seed, descriptor.building_uuid, descriptor.lot_width, descriptor.lot_depth)
 
@@ -161,6 +161,12 @@ func load_house(building_id: String) -> bool:
 
 ## Reseta todas as casas (remove do cache).
 func clear() -> void:
+	for house in _houses.values():
+		if house == null or not is_instance_valid(house):
+			continue
+		var generated_scene: Variant = house.scene
+		if generated_scene is Node and is_instance_valid(generated_scene):
+			generated_scene.free()
 	_houses.clear()
 
 ## Quantidade de casas geradas.

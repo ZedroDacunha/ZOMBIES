@@ -68,7 +68,7 @@ func test_far_entity_hidden_by_obstacle() -> void:
 	assert_false(anti_peek.is_visible(player_pos, 0.0, entity_pos))
 
 func test_no_occlusion_checker_assumes_clear() -> void:
-	anti_peek.occlusion_checker = null
+	anti_peek.occlusion_checker = Callable()
 	var player_pos := Vector2(10.0, 10.0)
 	var entity_pos := Vector2(20.0, 10.0)
 	assert_true(anti_peek.is_visible(player_pos, 0.0, entity_pos))
@@ -101,7 +101,7 @@ func test_entity_at_player_position_is_visible() -> void:
 	assert_true(anti_peek.is_visible(player_pos, 0.0, entity_pos))
 
 func test_is_in_fov_direct() -> void:
-	anti_peek.field_of_view = 3.14159  # 180°
+	anti_peek.field_of_view = PI  # 180°
 	var player_pos := Vector2(10.0, 10.0)
 	assert_true(anti_peek.is_in_fov(player_pos, 0.0, Vector2(20.0, 10.0)))
 	assert_true(anti_peek.is_in_fov(player_pos, 0.0, Vector2(10.0, 15.0)))

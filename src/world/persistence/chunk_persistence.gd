@@ -23,7 +23,7 @@ func _chunk_path(chunk_id: String) -> String:
 func _ensure_dir() -> Error:
 	var dir := DirAccess.open(save_dir)
 	if dir == null:
-		return DirAccess.make_dir_recursive(save_dir)
+		return DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_dir))
 	return OK
 
 ## Salva o estado de um chunk. Retorna OK ou erro.
@@ -40,7 +40,7 @@ func save_chunk(chunk_state: ChunkState) -> Error:
 	}
 	var file := FileAccess.open(_chunk_path(chunk_state.chunk_id), FileAccess.WRITE)
 	if file == null:
-		return ERR_CAN_NOT_OPEN_FILE
+		return ERR_FILE_CANT_OPEN
 	file.store_string(JSON.stringify(data))
 	file.close()
 	return OK
@@ -68,7 +68,7 @@ func delete_chunk(chunk_id: String) -> bool:
 	var dir := DirAccess.open(save_dir)
 	if dir == null:
 		return false
-	return dir.remove_file("%s.json" % chunk_id) == OK
+	return dir.remove("%s.json" % chunk_id) == OK
 
 ## Lista os IDs de chunk com save presente.
 func list_chunk_ids() -> Array:

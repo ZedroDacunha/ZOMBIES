@@ -54,7 +54,11 @@ func subscribe(channel: Channel, callback: Callable) -> bool:
 func unsubscribe(channel: Channel, callback: Callable) -> bool:
 	if not _channel_signals.has(channel):
 		return false
-	return _channel_signals[channel].disconnect(callback) == OK
+	var channel_signal: Signal = _channel_signals[channel]
+	if not channel_signal.is_connected(callback):
+		return false
+	channel_signal.disconnect(callback)
+	return true
 
 ## Emite um payload em um canal. No-op para canais inválidos.
 func emit(channel: Channel, payload: Variant) -> void:

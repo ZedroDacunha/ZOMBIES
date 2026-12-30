@@ -22,7 +22,7 @@ var building_persistence: BuildingPersistence
 
 ## Cena 3D da casa. Pode ser Node3D (casa procedural) ou PackedScene
 ## (GLB fallback). Null se não carregado/inexistente.
-var scene: Node = null
+var scene: Variant = null
 
 ## True se o plano lógico da casa procedural foi gerado.
 func is_plan_generated() -> bool:

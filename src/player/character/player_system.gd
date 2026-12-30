@@ -20,6 +20,9 @@ extends Resource
 ## Estado do jogador gerado por este sistema.
 var player_state: PlayerState
 
+## Delta do último tick, usado pelo handler de movimento.
+var _simulation_delta: float = 1.0 / 60.0
+
 ## Constante de movimento: velocidade máxima (m/s) do jogador.
 const MAX_SPEED: float = 5.0
 
@@ -68,21 +71,18 @@ func _on_move_command(payload: Variant) -> void:
 	var cmd: MoveCommand = payload as MoveCommand
 	if cmd == null:
 		return
-	# Delta explícito da cena; fallback para get_delta() (compatibilidade com testes).
-	var dt: float = cmd.delta if cmd.delta > 0.0 else get_delta()
-
 	# Determina se está em movimento (intensidade > 0, vivo e com estamina).
 	var moving: bool = cmd.intensity > 0.0 and player_state.is_alive()
 	var has_stamina: bool = false
 	if moving:
-		has_stamina = player_state.consume_stamina(STAMINA_DRAIN_PER_SEC * dt)
+		has_stamina = player_state.consume_stamina(STAMINA_DRAIN_PER_SEC * _simulation_delta)
 		if not has_stamina:
 			moving = false  # sem estamina → desacelera
 
 	# Suaviza a velocidade em direção à velocidade alvo (acelera/desacelera).
 	var target_speed: float = MAX_SPEED * cmd.intensity
 	var rate: float = ACCEL_RATE if moving else DECEL_RATE
-	player_state.speed = lerpf(player_state.speed, target_speed, minf(rate * dt, 1.0))
+	player_state.speed = lerpf(player_state.speed, target_speed, minf(rate * _simulation_delta, 1.0))
 
 	if moving:
 		# Rotação suave na direção do movimento (lerp de ângulo, caminho curto).
@@ -90,15 +90,15 @@ func _on_move_command(payload: Variant) -> void:
 		player_state.rotation = _lerp_angle(
 			player_state.rotation,
 			target_rotation,
-			minf(ROTATION_SMOOTH * dt, 1.0),
+			minf(ROTATION_SMOOTH * _simulation_delta, 1.0),
 		)
 		# Move na direção do comando usando a velocidade suavizada.
 		var move_dir := cmd.direction.normalized()
-		player_state.position += move_dir * player_state.speed * dt
+		player_state.position += move_dir * player_state.speed * _simulation_delta
 		event_bus.emit(EventBus.Channel.PLAYER, {"type": "moved", "position": player_state.position})
 	else:
 		# Parado: restaura estamina. A rotação mantém o último valor (não gira parado).
-		player_state.restore_stamina(STAMINA_REGEN_PER_SEC * dt)
+		player_state.restore_stamina(STAMINA_REGEN_PER_SEC * _simulation_delta)
 
 ## Lerp de ângulo (caminho curto). De `from` em direção a `to` por um fator `t` (0..1).
 func _lerp_angle(from: float, to: float, t: float) -> float:
@@ -109,6 +109,7 @@ func _lerp_angle(from: float, to: float, t: float) -> float:
 ## Atualiza o estado do jogador a cada tick da simulação.
 ## Inclui degradação de fome/sede e eventos correspondentes.
 func update(delta: float) -> void:
+	_simulation_delta = delta
 	if not player_state.is_alive():
 		return
 	# Degradação de fome e sede
