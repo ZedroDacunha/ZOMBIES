@@ -611,7 +611,18 @@ func test_player_can_walk_from_front_ramp_through_open_house_door() -> void:
 		await get_tree().physics_frame
 	scene.set_physics_process(true)
 	var final_position: Vector3 = scene.player_body.global_position
+	var door_collision_labels: Array[String] = []
+	for collision_index: int in scene.player_body.get_slide_collision_count():
+		var slide_collision: KinematicCollision3D = scene.player_body.get_slide_collision(collision_index)
+		door_collision_labels.append(str(slide_collision.get_collider().name))
+	var ray_origin: Vector3 = final_position + Vector3(0.0, 0.90, 0.0)
+	var ray_end: Vector3 = ray_origin + Vector3(0.0, 0.0, 0.70)
+	var ray_query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end, 1, [scene.player_body.get_rid()])
+	var ray_hit: Dictionary = scene.get_world_3d().direct_space_state.intersect_ray(ray_query)
 	print("HOUSE_ENTRY_ROUTE_FINAL_POSITION=", final_position)
+	print("HOUSE_ENTRY_ROUTE_DOOR_ROTATION=", entrance.rotation.y, " target=", entrance.target_rotation_y)
+	print("HOUSE_ENTRY_ROUTE_COLLISIONS=", door_collision_labels)
+	print("HOUSE_ENTRY_ROUTE_FORWARD_HIT=", str(ray_hit.get("collider", null)))
 	assert_true(final_position.x > 3.90, "Jogador saiu da faixa lateral do vão: %s" % final_position)
 	assert_true(final_position.x < 4.50, "Jogador saiu da faixa lateral do vão: %s" % final_position)
 	assert_true(final_position.z > 3.70, "Jogador ficou bloqueado antes de entrar: %s" % final_position)
