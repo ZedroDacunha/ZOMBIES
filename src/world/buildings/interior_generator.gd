@@ -68,7 +68,7 @@ func _room_count_for_typology(typology: Typology) -> int:
 			return _rng.randi_range(6, 10)
 		Typology.LOJA_COMERCIAL:
 			return _rng.randi_range(2, 4)
-		Typology.FARMAcia:
+		Typology.FARMACIA:
 			return _rng.randi_range(2, 3)
 		Typology.PADARIA:
 			return _rng.randi_range(2, 3)
@@ -120,8 +120,8 @@ func _generate_doors(rooms: Array, typology: Typology) -> Array:
 	doors.append(entry_door)
 	# Portas entre cômodos adjacentes (simples: cada cômodo conecta ao próximo)
 	for i in rooms.size() - 1:
-		var mid_x := (rooms[i].get("x") + rooms[i].get("width") + rooms[i + 1].get("x")) / 2.0
-		var mid_y := (rooms[i].get("y") + rooms[i].get("depth") + rooms[i + 1].get("y")) / 2.0
+		var mid_x: float = (float(rooms[i].get("x", 0.0)) + float(rooms[i].get("width", 0.0)) + float(rooms[i + 1].get("x", 0.0))) / 2.0
+		var mid_y: float = (float(rooms[i].get("y", 0.0)) + float(rooms[i].get("depth", 0.0)) + float(rooms[i + 1].get("y", 0.0))) / 2.0
 		var door := {
 			"x": mid_x,
 			"y": mid_y,
@@ -136,7 +136,7 @@ func _generate_doors(rooms: Array, typology: Typology) -> Array:
 func _generate_windows(rooms: Array, lot_width: float, lot_depth: float) -> Array:
 	var windows: Array = []
 	for i in rooms.size():
-		var room := rooms[i]
+		var room: Dictionary = rooms[i]
 		var count: int = _rng.randi_range(1, 2)
 		for j in count:
 			# Janela na parede lateral (parede esquerda do cômodo)
