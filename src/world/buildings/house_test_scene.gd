@@ -325,7 +325,7 @@ func _update_camera_mode() -> void:
 func is_entity_visible(entity: Node3D) -> bool:
 	if anti_peek_system == null or player_body == null or camera_rig == null:
 		return false
-	if not is_instance_valid(entity):
+	if not is_instance_valid(entity) or not entity.is_inside_tree():
 		return false
 
 	var player_position: Vector3 = player_body.global_position
