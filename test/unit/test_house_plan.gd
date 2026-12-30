@@ -245,22 +245,37 @@ func test_mesh_builder_floors_not_z_fighting() -> void:
 	assert_true(has_elevated_floor)
 
 func test_mesh_builder_doors_have_frame_elements() -> void:
-	# Cada porta tem estrutura fixa de fachada: verga + batentes (MeshInstance3D).
+	# Cada porta tem estrutura fixa de fachada: verga (acima) + batentes.
 	var plan: HousePlan = _build_terrea()
 	var mesh_builder := HouseMeshBuilder.new()
 	var scene: Node3D = mesh_builder.build(plan)
 	add_child(scene)
 	generated_scenes.append(scene)
-	# Conta MeshInstance3D de fachada (verga/batente) além das portas/janetas.
-	var frame_count: int = 0
+	# Verga: boxes com altura pequena (<=0.2) e espessura fina em Z.
+	var verga_count: int = 0
 	for child in scene.get_children():
 		if child is MeshInstance3D and child.mesh is BoxMesh:
 			var box: BoxMesh = child.mesh as BoxMesh
-			# Verga/batente são pequenos em Y (<=0.2) e não são portas/janetas.
-			if box.size.y <= 0.2 and box.size.z <= 0.1 and box.size.x <= 12.0:
-				frame_count += 1
-	# A casa térrea tem >=3 portas + >=3 janelas → cada uma com verga+2 batentes.
-	assert_true(frame_count >= (plan.door_count() + plan.window_count()) * 2)
+			if box.size.y <= 0.2 and box.size.z <= 0.1:
+				verga_count += 1
+	# Verga para cada porta + cada janela.
+	assert_true(verga_count >= plan.door_count() + plan.window_count())
+
+func test_mesh_builder_doors_have_batentes() -> void:
+	# Batentes: guides laterais finos (espessura <=0.1 em X) verticais.
+	var plan: HousePlan = _build_terrea()
+	var mesh_builder := HouseMeshBuilder.new()
+	var scene: Node3D = mesh_builder.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var batente_count: int = 0
+	for child in scene.get_children():
+		if child is MeshInstance3D and child.mesh is BoxMesh:
+			var box: BoxMesh = child.mesh as BoxMesh
+			if box.size.x <= 0.1 and box.size.z <= 0.1 and box.size.y > 1.0:
+				batente_count += 1
+	# 2 batentes por porta + 2 por janela.
+	assert_true(batente_count >= (plan.door_count() + plan.window_count()) * 2)
 
 func test_mesh_builder_windows_have_frame_elements() -> void:
 	# Janelas também têm verga + batentes (estrutura de fachada fixa).
@@ -269,29 +284,30 @@ func test_mesh_builder_windows_have_frame_elements() -> void:
 	var scene: Node3D = mesh_builder.build(plan)
 	add_child(scene)
 	generated_scenes.append(scene)
-	var has_window_frame: bool = false
+	# Batentes de janela: altura ~1.4, espessura pequena, material wall.
+	var has_window_batente: bool = false
 	for child in scene.get_children():
 		if child is MeshInstance3D and child.mesh is BoxMesh:
 			var box: BoxMesh = child.mesh as BoxMesh
-			# Batentes de janela: altura == altura da janela (~1.4), espessura pequena.
 			if box.size.y >= 1.3 and box.size.y <= 1.5 and box.size.x <= 0.1:
-				has_window_frame = true
+				has_window_batente = true
 				break
-	assert_true(has_window_frame)
+	assert_true(has_window_batente)
 
 func test_mesh_builder_roof_seal_with_parapet() -> void:
-	# A laje veda: slab + parapeito (bordas verticais) ao redor do perímetro.
+	# A laje veda: slab + parapeito (bordas verticais) acima do teto.
 	var plan: HousePlan = _build_terrea()
 	var mesh_builder := HouseMeshBuilder.new()
 	var scene: Node3D = mesh_builder.build(plan)
 	add_child(scene)
 	generated_scenes.append(scene)
-	# Parapeito: boxes verticais (size.y == 0.15) acima do slab.
+	var roof_top: float = plan.floor_height + 0.1
+	# Parapeito: boxes verticais (size.y == 0.15) posicionados acima do slab.
 	var parapet_count: int = 0
 	for child in scene.get_children():
 		if child is MeshInstance3D and child.mesh is BoxMesh:
 			var box: BoxMesh = child.mesh as BoxMesh
-			if is_equal_approx(box.size.y, 0.15):
+			if is_equal_approx(box.size.y, 0.15) and child.position.y > roof_top:
 				parapet_count += 1
 	# 4 bordas (frontal, posterior, esquerda, direita).
 	assert_eq(parapet_count, 4)
