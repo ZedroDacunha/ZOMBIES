@@ -129,6 +129,8 @@ func _setup_systems() -> void:
 	# CameraRig
 	camera_rig = CameraRig.new()
 	camera_rig.mode = CameraRig.Mode.THIRD_PERSON
+	# Inicializa a posição da câmera na posição inicial (evita lerp do origin no 1º tick).
+	camera_rig.camera_position = player_start
 
 	# Armazena para acesso dos métodos
 	_event_bus = event_bus
@@ -243,17 +245,19 @@ func _process(delta: float) -> void:
 		dir.x -= 1.0
 	if Input.is_action_pressed("move_right"):
 		dir.x += 1.0
-	if dir.length() > 0.0:
+	var moving: bool = dir.length() > 0.0
+	if moving:
 		dir = dir.normalized()
-		# Envia comando de movimento
-		var cmd := MoveCommand.new()
-		cmd.direction = dir
-		cmd.intensity = 1.0
-		_command_bus.dispatch("move", cmd)
-	# Atualiza o corpo 3D com a posição do jogador
+	# Dispatch do comando a cada tick (mesmo parado, para desacelerar suavemente).
+	var cmd := MoveCommand.new()
+	cmd.direction = dir if moving else Vector2.ZERO
+	cmd.intensity = 1.0 if moving else 0.0
+	cmd.delta = delta
+	_command_bus.dispatch("move", cmd)
+	# Atualiza o corpo 3D com a posição e rotação do jogador
 	player_body.position.x = player_system.player_state.position.x
 	player_body.position.z = player_system.player_state.position.y
-	player_body.rotation.y = player_system.player_state.rotation
+	player_body.rotation.y = _body_yaw(player_system.player_state.rotation)
 	# Atualiza o PlayerSystem (fome/sede)
 	player_system.update(delta)
 	# Atualiza a câmera via CameraRig
@@ -262,10 +266,24 @@ func _process(delta: float) -> void:
 		player_system.player_state.rotation,
 		delta,
 	)
-	cam.position.x = cam_pos.x
-	cam.position.z = cam_pos.y
-	cam.position.y = 2.0 if camera_rig.is_third_person() else 1.7
-	cam.look_at(player_body.position)
+	if camera_rig.is_third_person():
+		# 3ª pessoa: atrás e acima do corpo, olhando para o peito do jogador.
+		cam.position.x = cam_pos.x
+		cam.position.z = cam_pos.y
+		cam.position.y = camera_rig.third_person_height
+		cam.look_at(Vector3(player_body.position.x, 1.0, player_body.position.z))
+	else:
+		# 1ª pessoa: câmera nos olhos, olhando na direção do corpo (não para os pés).
+		cam.position.x = player_body.position.x
+		cam.position.z = player_body.position.z
+		cam.position.y = camera_rig.eye_height
+		var look_dir := Vector3(cos(player_system.player_state.rotation), 0.0, sin(player_system.player_state.rotation))
+		cam.look_at(cam.position + look_dir)
+
+## Converte a rotação de simulação (atan2(dir.y, dir.x)) para o yaw visual
+## do Node3D, alinhando o -Z do corpo à direção de movimento.
+func _body_yaw(sim_rotation: float) -> float:
+	return atan2(-cos(sim_rotation), -sin(sim_rotation))
 
 ## Alterna a câmera entre 1ª e 3ª pessoa (acionado pela tecla C).
 func _unhandled_input(event: InputEvent) -> void:

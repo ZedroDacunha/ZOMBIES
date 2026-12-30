@@ -11,3 +11,6 @@ extends Resource
 
 ## Intensidade do movimento (0.0 = parado, 1.0 = máximo).
 @export var intensity: float = 1.0
+
+## Delta do tick atual (s). A cena o preenche; se 0, o sistema usa get_delta().
+@export var delta: float = 0.0
