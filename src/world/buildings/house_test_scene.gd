@@ -338,11 +338,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Clique esquerdo captura o mouse (mouse-look); clique/Esc libera.
 	if event is InputEventMouseButton:
 		var btn := event as InputEventMouseButton
-		if btn.button_index == MouseButton.LEFT:
+		if btn.button_index == MouseButton.MOUSE_BUTTON_LEFT:
 			if btn.pressed:
 				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 			else:
-				Input.set_mouse_mode(Input.MOUSE_MODE_LOCAL)
+				Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		return
 	# Mouse-look: apenas quando o mouse está capturado.
 	if event is InputEventMouseMotion:
