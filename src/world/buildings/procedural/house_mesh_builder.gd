@@ -198,10 +198,10 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		var width: float = float(door.get("width", 0.9))
 		var height: float = float(door.get("height", 2.1))
 		var axis: int = int(door.get("axis", 0))
-		var pivot := Node3D.new()
+		var pivot := ProceduralDoor.new()
 		pivot.name = "Door_%s" % str(door.get("uuid", "unknown"))
-		pivot.set_meta("door_state", "closed")
-		pivot.set_meta("locked", false)
+		pivot.set_locked(false)
+		pivot.set_open(false)
 		if axis == 0:
 			pivot.position = Vector3(float(door.get("x", 0.0)) - width * 0.5, 0.0, float(door.get("z", 0.0)))
 		else:
