@@ -71,16 +71,19 @@ func _on_move_command(payload: Variant) -> void:
 	var cmd: MoveCommand = payload as MoveCommand
 	if cmd == null:
 		return
-	# Determina se está em movimento (intensidade > 0, vivo e com estamina).
-	var moving: bool = cmd.intensity > 0.0 and player_state.is_alive()
-	var has_stamina: bool = false
-	if moving:
-		has_stamina = player_state.consume_stamina(STAMINA_DRAIN_PER_SEC * _simulation_delta)
-		if not has_stamina:
-			moving = false  # sem estamina → desacelera
+	# Um jogador morto não se move nem recupera estamina por comandos residuais.
+	if not player_state.is_alive():
+		player_state.speed = 0.0
+		return
 
-	# Suaviza a velocidade em direção à velocidade alvo (acelera/desacelera).
-	var target_speed: float = MAX_SPEED * cmd.intensity
+	# Determina se está em movimento (intensidade > 0 e com estamina).
+	var moving: bool = cmd.intensity > 0.0
+	if moving:
+		moving = player_state.consume_stamina(STAMINA_DRAIN_PER_SEC * _simulation_delta)
+
+	# Sem estamina, o alvo precisa ser zero: manter a intensidade do comando
+	# aqui fazia a velocidade continuar positiva mesmo sem deslocamento.
+	var target_speed: float = MAX_SPEED * cmd.intensity if moving else 0.0
 	var rate: float = ACCEL_RATE if moving else DECEL_RATE
 	player_state.speed = lerpf(player_state.speed, target_speed, minf(rate * _simulation_delta, 1.0))
 
