@@ -127,3 +127,30 @@ func test_all_phase1_systems_integrated() -> void:
 	assert_not_null(scene.house_node)
 	assert_not_null(scene.player_body)
 	assert_not_null(scene.cam)
+
+func test_environment_is_set_up() -> void:
+	# Deve ter WorldEnvironment com céu + iluminação + chão
+	var has_env: bool = false
+	var has_light: bool = false
+	var has_ground: bool = false
+	for child in scene.get_children():
+		if child is WorldEnvironment:
+			has_env = true
+		if child is DirectionalLight3D or child is AmbientLight3D:
+			has_light = true
+		if child is MeshInstance3D and child.mesh is PlaneMesh:
+			has_ground = true
+	assert_true(has_env)
+	assert_true(has_light)
+	assert_true(has_ground)
+
+func test_hud_label_exists() -> void:
+	# Deve ter um Label de status no CanvasLayer (indicador visual)
+	var has_label: bool = false
+	for child in scene.get_children():
+		if child is CanvasLayer:
+			for sub in child.get_children():
+				if sub is Label:
+					has_label = true
+					break
+	assert_true(has_label)

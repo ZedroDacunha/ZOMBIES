@@ -44,13 +44,59 @@ var house_state: HouseState
 ## Posição inicial do jogador (no plano XZ, em metros).
 @export var player_start: Vector2 = Vector2(6.0, 7.0)
 
-## Inicializa a cena: monta casa, jogador e câmera.
+## Inicializa a cena: monta ambiente, casa, jogador e câmera.
 func _ready() -> void:
+	_setup_environment()
 	_setup_systems()
 	_build_house()
 	_build_player()
 	_build_camera()
 	_setup_input()
+	_build_hud()
+
+## Monta o ambiente 3D (céu + iluminação + chão) programaticamente.
+## Mais confiável que depender do default_env.tres no web export.
+func _setup_environment() -> void:
+	# Ambiente: céu azul claro
+	var env := Environment.new()
+	var sky := Sky.new()
+	sky.sky_top_color = Color(0.25, 0.5, 0.85)
+	sky.sky_horizon_color = Color(0.7, 0.82, 0.92)
+	sky.sky_sun_color = Color(1, 0.95, 0.8)
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	add_child(world_env)
+
+	# Iluminação: luz solar direcional
+	var sun := DirectionalLight3D.new()
+	sun.transformation = Transform3D(
+		Vector3(0.4, 0.8, 0.4).normalized(),
+		Vector3.ZERO,
+		Vector3.ZERO,
+		Vector3.ZERO,
+	)
+	sun.light_energy = 1.2
+	add_child(sun)
+
+	# Luz ambiente para não ficar escuro
+	var ambient := AmbientLight3D.new()
+	ambient.light_energy = 0.4
+	add_child(ambient)
+
+	# Chão: plano grande visível (garantia de que algo renderiza)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(100.0, 100.0)
+	ground.mesh = plane
+	ground.rotation.x = -PI / 2.0
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(0.3, 0.45, 0.25)  # verde gramado
+	gmat.roughness = 0.9
+	ground.material = gmat
+	add_child(ground)
 
 ## Cria e configura os sistemas (HouseSystem, PlayerSystem, CameraRig).
 func _setup_systems() -> void:
@@ -140,6 +186,21 @@ func _build_camera() -> void:
 	cam.fov = 70.0
 	add_child(cam)
 	make_current()
+
+## Cria o HUD minimalista (Label de status) em CanvasLayer.
+## Serve como indicador visual de que a cena está rodando, mesmo
+## que o 3D tenha problemas de render no web export.
+func _build_hud() -> void:
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+
+	var label := Label.new()
+	label.text = "ZOMBIES - WASD mover | C troca câmera"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	label.position = Vector2(size.x / 2.0, 20.0)
+	label.add_theme_font_size_override("font_size", 20)
+	canvas.add_child(label)
 
 ## Configura o input (movimento WASD + alternância de câmera).
 ## Em Godot 4, Input é um singleton; o mapeamento de ações é feito
