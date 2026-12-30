@@ -161,6 +161,12 @@ func load_house(building_id: String) -> bool:
 
 ## Reseta todas as casas (remove do cache).
 func clear() -> void:
+	for house in _houses.values():
+		if house == null or not is_instance_valid(house):
+			continue
+		var generated_scene: Variant = house.scene
+		if generated_scene is Node and is_instance_valid(generated_scene):
+			generated_scene.free()
 	_houses.clear()
 
 ## Quantidade de casas geradas.
