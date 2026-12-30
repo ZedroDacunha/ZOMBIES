@@ -1,14 +1,44 @@
-## HouseSystem — geração, estado e ciclo de vida persistente de edifícios.
+## HouseSystem — orquestra criação/carregamento de edifícios.
+##
+## Integra os sistemas da Fase 1:
+## - HousePlanBuilder + HouseMeshBuilder (item 5): casa procedural
+##   determinística por seed, em escala 1:1, separação Estado/Visual
+## - InteriorGenerator (item 6): interior genérico determinístico
+## - BuildingPersistence (item 7): persiste portas/janetas quebradas
+##
+## Caminho primário: casa procedural (HousePlan → Node3D via
+## HouseMeshBuilder). O GLB opcional é carregado como fallback visual
+## se um caminho for configurado e o arquivo existir.
+##
+## Contrato:
+## - Entradas: HouseDescriptor (dados do edifício), componentes de Fase 0
+## - Saídas: HouseState com plano, interior, persistência e cena 3D
+## - Dependências: HousePlanBuilder, HouseMeshBuilder, InteriorGenerator,
+##   BuildingPersistence, ChunkPersistence, UuidManager
 class_name HouseSystem
 extends Resource
 
+## Construtor de planta lógica (casa procedural, item 5).
 var plan_builder: HousePlanBuilder
+
+## Construtor de mesh 3D (casa procedural, item 5).
 var mesh_builder: HouseMeshBuilder
+
+## Gerador de interiores genéricos (item 6, fallback/compatibilidade).
 var interior_generator: InteriorGenerator
+
+## Persistência de chunks (Fase 0).
 var chunk_persistence: ChunkPersistence
+
+## Gerente de UUIDs (Fase 0).
 var uuid_manager: UuidManager
+
+## Casas geradas, indexadas por building_id.
 var _houses: Dictionary = {}
 
+## Inicializa o sistema com os componentes necessários.
+## plan_builder/mesh_builder são o caminho primário (casa procedural);
+## interior_generator é usado para o layout genérico do interior.
 func setup(
 	persistence: ChunkPersistence,
 	uuids: UuidManager,
@@ -22,7 +52,10 @@ func setup(
 	mesh_builder = mesh
 	interior_generator = generator
 
-## Gera e registra a casa; se houver save, restaura os estados após criar a geometria.
+## Cria uma casa a partir de um descriptor.
+## Caminho primário: gera HousePlan via plan_builder e constrói a
+## cena 3D via mesh_builder. Registra elementos destrutíveis.
+## Retorna o HouseState criado. Se o building_id já existir, retorna o existente.
 func create_house(descriptor: HouseDescriptor) -> HouseState:
 	if descriptor == null or descriptor.building_id.is_empty():
 		push_warning("HouseSystem: descriptor inválido")
@@ -30,128 +63,71 @@ func create_house(descriptor: HouseDescriptor) -> HouseState:
 	if _houses.has(descriptor.building_id):
 		return _houses[descriptor.building_id]
 
+	# Garante o UUID estável derivado do building_id antes de usar
 	descriptor.building_uuid = HouseDescriptor.derive_uuid(descriptor.building_id)
+
 	var state := HouseState.new()
 	state.descriptor = descriptor
 
-	var persistence := BuildingPersistence.new()
-	persistence.setup(
-		chunk_persistence,
-		uuid_manager,
-		descriptor.building_id,
-		descriptor.chunk_id,
-		descriptor.building_uuid
-	)
-	state.building_persistence = persistence
-
+	# Caminho primário: casa procedural
 	if plan_builder != null:
-		state.house_plan = _build_plan(descriptor)
-		state.scene = _build_scene(state.house_plan)
-		_register_destructibles_from_plan(persistence, state.house_plan)
+		var plan: HousePlan = _build_plan(descriptor)
+		state.house_plan = plan
+		state.scene = _build_scene(plan, descriptor)
+		# Registra elementos destrutíveis a partir do plano
+		var bp := BuildingPersistence.new()
+		bp.setup(chunk_persistence, uuid_manager, descriptor.building_id, descriptor.chunk_id, descriptor.building_uuid)
+		_register_destructibles_from_plan(bp, plan)
+		state.building_persistence = bp
 	else:
-		if interior_generator == null:
-			return null
-		state.interior_layout = interior_generator.generate(
+		# Caminho fallback: interior genérico + GLB opcional
+		var layout := interior_generator.generate(
 			descriptor.seed,
 			descriptor.typology,
 			descriptor.lot_width,
-			descriptor.lot_depth
+			descriptor.lot_depth,
 		)
+		state.interior_layout = layout
 		state.scene = _load_scene(descriptor.glb_path)
-		_register_destructibles(persistence, state.interior_layout)
+		var bp := BuildingPersistence.new()
+		bp.setup(chunk_persistence, uuid_manager, descriptor.building_id, descriptor.chunk_id, descriptor.building_uuid)
+		_register_destructibles(bp, layout)
+		state.building_persistence = bp
 
-	persistence.load()
-	_apply_persisted_interactables(state)
 	_houses[descriptor.building_id] = state
 	return state
 
+## Gera o HousePlan procedural a partir do descriptor.
 func _build_plan(descriptor: HouseDescriptor) -> HousePlan:
-	var seed_value: int = descriptor.seed if descriptor.seed != 0 else descriptor.building_id.hash()
-	if (
-		descriptor.typology == InteriorGenerator.Typology.SOBRADINHO
-		or descriptor.typology == HousePlan.Typology.SOBRADO_2_ANDARES
-	):
-		return plan_builder.build_sobrado(
-			seed_value,
-			descriptor.building_uuid,
-			descriptor.lot_width,
-			descriptor.lot_depth
-		)
-	return plan_builder.build_casa_terrea(
-		seed_value,
-		descriptor.building_uuid,
-		descriptor.lot_width,
-		descriptor.lot_depth
-	)
+	var seed: int = descriptor.seed
+	if seed == 0:
+		seed = descriptor.building_id.hash()
+	if descriptor.typology == InteriorGenerator.Typology.SOBRADINHO or descriptor.typology == HousePlan.Typology.SOBRADO_2_ANDARES:
+		return plan_builder.build_sobrado(seed, descriptor.building_uuid, descriptor.lot_width, descriptor.lot_depth)
+	return plan_builder.build_casa_terrea(seed, descriptor.building_uuid, descriptor.lot_width, descriptor.lot_depth)
 
-func _build_scene(plan: HousePlan) -> Node3D:
+## Constrói a cena 3D procedural a partir do HousePlan.
+## Se mesh_builder ausente, retorna null (sem visual, mas dados OK).
+func _build_scene(plan: HousePlan, descriptor: HouseDescriptor) -> Node3D:
 	if mesh_builder == null:
 		return null
 	return mesh_builder.build(plan)
 
-## Associa cada porta, janela e portão ao UUID já produzido pela planta.
+## Registra portas e janelas do HousePlan como elementos destrutíveis.
 func _register_destructibles_from_plan(bp: BuildingPersistence, plan: HousePlan) -> void:
-	for door_data: Dictionary in plan.doors:
-		bp.register_element_with_uuid(
-			"porta",
-			str(door_data.get("uuid", "")),
-			{"broken": false, "open": false, "locked": false}
-		)
-	for window_data: Dictionary in plan.windows:
-		bp.register_element_with_uuid(
-			"janela",
-			str(window_data.get("uuid", "")),
-			{"broken": false}
-		)
-	for element_data: Dictionary in plan.interactive_elements:
-		if str(element_data.get("type", "")) != "portao":
-			continue
-		bp.register_element_with_uuid(
-			"portao",
-			str(element_data.get("uuid", "")),
-			{"open": false, "locked": false}
-		)
+	for door in plan.doors:
+		bp.register_element("porta", {"broken": false, "uuid": door.get("uuid")})
+	for win in plan.windows:
+		bp.register_element("janela", {"broken": false, "uuid": win.get("uuid")})
 
+## Registra portas e janelas do InteriorLayout como elementos destrutíveis.
 func _register_destructibles(bp: BuildingPersistence, layout: InteriorLayout) -> void:
-	for _door_data: Dictionary in layout.doors:
+	for door in layout.doors:
 		bp.register_element("porta", {"broken": false})
-	for _window_data: Dictionary in layout.windows:
+	for win in layout.windows:
 		bp.register_element("janela", {"broken": false})
 
-## Aplica os estados diferenciais aos nós gerados com UUID correspondente.
-func _apply_persisted_interactables(state: HouseState) -> void:
-	var root := state.scene as Node3D
-	if root == null or state.building_persistence == null:
-		return
-	for candidate: Node in root.find_children("*", "Node3D", true, false):
-		if not candidate is ProceduralInteractable:
-			continue
-		var interactable := candidate as ProceduralInteractable
-		var saved := state.building_persistence.get_element_state(
-			interactable.persistent_type,
-			interactable.persistent_uuid
-		)
-		if saved.is_empty():
-			continue
-		# A abertura vem antes do lock para permitir restaurar uma porta aberta e trancada.
-		interactable.set_open(bool(saved.get("open", false)))
-		interactable.set_locked(bool(saved.get("locked", false)))
-
-## Captura o estado atual das portas/portões antes de salvar.
-func _capture_interactable_states(state: HouseState) -> void:
-	var root := state.scene as Node3D
-	if root == null or state.building_persistence == null:
-		return
-	for candidate: Node in root.find_children("*", "Node3D", true, false):
-		if not candidate is ProceduralInteractable:
-			continue
-		var interactable := candidate as ProceduralInteractable
-		state.building_persistence.update_element_by_uuid(
-			interactable.persistent_type,
-			interactable.persistent_uuid,
-			{"open": interactable.is_open, "locked": interactable.is_locked}
-		)
-
+## Tenta carregar a cena 3D do GLB (fallback visual). Retorna PackedScene ou null.
 func _load_scene(path: String) -> PackedScene:
 	if path.is_empty():
 		return null
@@ -163,57 +139,36 @@ func _load_scene(path: String) -> PackedScene:
 		push_error("HouseSystem: falha ao carregar GLB em %s" % path)
 	return scene
 
+## Obtém a casa gerada por building_id. Retorna null se não existir.
 func get_house(building_id: String) -> HouseState:
 	return _houses.get(building_id, null)
 
-## Salva o estado corrente do edifício e preserva as demais entidades do chunk.
+## Salva o estado do edifício via BuildingPersistence.
+## Retorna OK se salvou, erro caso contrário.
 func save_house(building_id: String) -> Error:
 	var state := _houses.get(building_id, null) as HouseState
 	if state == null or state.building_persistence == null:
 		return ERR_INVALID_PARAMETER
-	_capture_interactable_states(state)
 	return state.building_persistence.save()
 
-## Carrega do disco e aplica o estado aos nós já instanciados.
+## Carrega o estado persistido do edifício e aplica sobre a casa existente.
+## Retorna true se estado foi encontrado e aplicado.
 func load_house(building_id: String) -> bool:
 	var state := _houses.get(building_id, null) as HouseState
-	if state == null or state.building_persistence == null:
-		return false
-	if not state.building_persistence.load():
-		return false
-	_apply_persisted_interactables(state)
-	return true
-
-## Descarrega a cena após salvar; recriar o descriptor restaura os estados pelos UUIDs.
-func unload_house(building_id: String) -> Error:
-	var state := _houses.get(building_id, null) as HouseState
 	if state == null:
-		return ERR_DOES_NOT_EXIST
-	var save_error: Error = save_house(building_id)
-	if save_error != OK:
-		return save_error
-	var generated_scene := state.scene as Node
-	if generated_scene != null and is_instance_valid(generated_scene):
-		var parent := generated_scene.get_parent()
-		if parent != null:
-			parent.remove_child(generated_scene)
-		generated_scene.free()
-	_houses.erase(building_id)
-	return OK
+		return false
+	return state.building_persistence.load()
 
+## Reseta todas as casas (remove do cache).
 func clear() -> void:
-	for state_value: Variant in _houses.values():
-		var house := state_value as HouseState
-		if house == null:
+	for house in _houses.values():
+		if house == null or not is_instance_valid(house):
 			continue
-		var generated_scene := house.scene as Node
-		if generated_scene == null or not is_instance_valid(generated_scene):
-			continue
-		var parent := generated_scene.get_parent()
-		if parent != null:
-			parent.remove_child(generated_scene)
-		generated_scene.free()
+		var generated_scene: Variant = house.scene
+		if generated_scene is Node and is_instance_valid(generated_scene):
+			generated_scene.free()
 	_houses.clear()
 
+## Quantidade de casas geradas.
 func house_count() -> int:
 	return _houses.size()

@@ -94,6 +94,15 @@ func test_dispatch_move_command_moves_player() -> void:
 	assert_true(ok)
 	assert_true(system.player_state.position.y < 0.0)
 
+func test_move_command_does_not_alter_rotation() -> void:
+	# O yaw/pitch são controlados pelo mouse; o movimento não toca a rotação.
+	system.player_state.rotation = 0.5
+	var cmd: MoveCommand = MoveCommand.new()
+	cmd.direction = Vector2(1.0, 0.0)
+	cmd.intensity = 1.0
+	system._on_move_command(cmd)
+	assert_eq(system.player_state.rotation, 0.5)
+
 func test_apply_damage_emits_event() -> void:
 	system.apply_damage(25.0, "zombie")
 	var e := _find_event("damaged")

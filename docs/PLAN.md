@@ -259,9 +259,6 @@ o personagem não vê (ao virar uma esquina).
 5. **Resultado:** a 3ª pessoa nunca revela o que a 1ª não veria, preservando imersão e
    anti-trapaça.
 
-**Decisão de implementação (Fase 1):** `AntiPeekSystem` calcula o FOV horizontal no plano XZ por produto escalar entre a direção do olhar e a direção até a entidade; a oclusão usa raycast 3D dos olhos (altura global do jogador + `eye_height`) até a posição global do alvo. A consulta exclui o RID do jogador e o RID do próprio alvo, usa máscara de colisão 3D configurável e só restringe entidades em terceira pessoa. A exceção de proximidade é aplicada depois do FOV e antes do raycast. A API da cena recebe um `Node3D` ativo e retorna elegibilidade de visibilidade. Cada sistema de entidade (zumbis/NPCs) deverá consumir esse retorno antes de exibir a entidade; esses consumidores ainda não existem nesta etapa do projeto.
-
-
 ### 4.3 Tabela de representações diegéticas (HUD mínimo)
 
 **Na tela, apenas:** indicador mínimo de **Vida** e **Estamina** (barra discreta no
@@ -599,49 +596,7 @@ por uma, com teste GUT ao final de cada grupo.
   4. HUD diegético (vida/estamina/botão inventário).
   5. Modelo de casa fronteiriça (fachada).
   6. Interior determinístico por seed.
-  7. Persistência de alterações da casa (UUIDs da planta, save/load automático
-     no unload/reload, estados de portas/portão e volume interno/externo).
-
-#### Conclusão da Fase 1 — Checklist 7 (persistência da casa)
-
-- `BuildingPersistence` registra portas, janelas e portões usando os UUIDs
-  determinísticos gerados pela planta; o método legado `register_element`
-  permanece compatível para sistemas que ainda geram UUID localmente.
-- O save da casa atualiza somente a entrada do edifício dentro do `ChunkState`
-  existente, preservando as outras construções que compartilham o mesmo chunk.
-- `HouseSystem.save_house` captura estado aberto/trancado de portas e portões;
-  `unload_house` salva antes de remover a cena/cache. Ao recriar a casa, o estado
-  é aplicado novamente aos nós correspondentes pelo UUID.
-- O volume `HouseInteriorVolume` usa a âncora `area_interior` da planta e emite
-  `WORLD/house_interior_entered` e `WORLD/house_interior_exited`; ele não pausa
-  o mundo nem depende da câmera/HUD.
-- A geometria base da casa continua determinística e é reconstruída localmente;
-  apenas o estado diferencial é salvo. Janelas têm registro estável, mas a
-  mecânica de quebrar/reparar vidro permanece para uma fase posterior.
-
-#### Decisões de implementação — Checklist 4 (HUD diegético)
-
-- `HudData` armazena vida e estamina normalizadas entre 0 e 1, além dos estados
-  críticos; `HudSystem` lê `PlayerState` e fornece o snapshot à `HudView`.
-- Os máximos de vida e estamina ficam em `PlayerState`; a HUD protege a normalização
-  contra valores negativos, acima do máximo e máximos inválidos.
-- A estamina já é consumida pelo movimento e recuperada quando o personagem para.
-  Não foi criada corrida por Shift nem alterada a regra atual de movimento.
-- `HudView` é um `CanvasLayer` independente. Barras, mira e instruções ignoram
-  mouse; somente o botão e o painel do inventário recebem interação.
-- `Tab` e `I` acionam `toggle_inventory`. Abrir libera o cursor e bloqueia o
-  olhar por mouse; fechar recaptura o cursor e reativa a câmera. `Esc` fecha
-  primeiro o inventário e, quando fechado, libera o cursor.
-- O mundo não é pausado. A intenção de visibilidade mantém o evento legado
-  `PLAYER/inventory_toggled` e também publica
-  `INVENTORY/inventory_visibility_changed` para integração futura.
-- O painel é apenas placeholder; `src/systems/inventory/` continua sem backend
-  de itens, peso, volume ou recipientes.
-- Na cena de teste, o jogador nasce fora do lote, alinhado com o portão frontal.
-  `E` envia a intenção `interact` pelo CommandBus; o raycast valida alvo, direção
-  e oclusão, enquanto o alcance é medido a partir do jogador (não da câmera em 3ª pessoa).
-- Ícones de vida, estamina e mochila são desenhados por `HudIcon` em geometria
-  vetorial, sem depender de glifos especiais ou da cobertura da fonte do sistema.
+  7. Persistência de alterações da casa.
 
 ### Fase 2 — Um Quarteirão Real com Streaming
 - **Objetivo:** escalar para um pedaço de cidade real com streaming.

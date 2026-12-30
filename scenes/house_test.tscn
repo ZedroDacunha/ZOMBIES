@@ -6,4 +6,4 @@
 script = ExtResource("1")
 house_seed = 42
 building_id = "casa_fronteiriça_01"
-player_start = Vector2(6, -2.5)
+player_start = Vector2(6, 7)

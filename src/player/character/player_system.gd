@@ -44,9 +44,6 @@ const ACCEL_RATE: float = 8.0
 ## Desaceleração da velocidade ao parar (1/s).
 const DECEL_RATE: float = 10.0
 
-## Suavidade da rotação do corpo (1/s). Quanto maior, mais rápido vira.
-const ROTATION_SMOOTH: float = 12.0
-
 func _init() -> void:
 	player_state = PlayerState.new()
 
@@ -65,8 +62,10 @@ func register_move_handler() -> bool:
 	return command_bus.register("move", _on_move_command)
 
 ## Processa um comando "move" do CommandBus.
-## Atualiza posição, rotação, estamina e velocidade do jogador com
-## aceleração/desaceleração e rotação suaves (movimento natural).
+## Atualiza posição, estamina e velocidade do jogador com
+## aceleração/desaceleração suave. O yaw/pitch da câmera são controlados
+## exclusivamente pelo mouse (camada de apresentação); o WASD nunca altera
+## a rotação do corpo — apenas avança na direção do comando.
 func _on_move_command(payload: Variant) -> void:
 	var cmd: MoveCommand = payload as MoveCommand
 	if cmd == null:
@@ -85,26 +84,15 @@ func _on_move_command(payload: Variant) -> void:
 	player_state.speed = lerpf(player_state.speed, target_speed, minf(rate * _simulation_delta, 1.0))
 
 	if moving:
-		# Rotação suave na direção do movimento (lerp de ângulo, caminho curto).
-		var target_rotation: float = atan2(cmd.direction.y, cmd.direction.x)
-		player_state.rotation = _lerp_angle(
-			player_state.rotation,
-			target_rotation,
-			minf(ROTATION_SMOOTH * _simulation_delta, 1.0),
-		)
-		# Move na direção do comando usando a velocidade suavizada.
+		# Avança na direção do comando. Rotação não é tocada aqui —
+		# o yaw/pitch vêm do mouse (HouseTestScene), preservando o
+		# critério "WASD nunca altera yaw/pitch".
 		var move_dir := cmd.direction.normalized()
 		player_state.position += move_dir * player_state.speed * _simulation_delta
 		event_bus.emit(EventBus.Channel.PLAYER, {"type": "moved", "position": player_state.position})
 	else:
-		# Parado: restaura estamina. A rotação mantém o último valor (não gira parado).
+		# Parado: restaura estamina. A rotação mantém o último valor.
 		player_state.restore_stamina(STAMINA_REGEN_PER_SEC * _simulation_delta)
-
-## Lerp de ângulo (caminho curto). De `from` em direção a `to` por um fator `t` (0..1).
-func _lerp_angle(from: float, to: float, t: float) -> float:
-	var diff: float = to - from
-	diff = wrapf(diff, -PI, PI)
-	return from + diff * t
 
 ## Atualiza o estado do jogador a cada tick da simulação.
 ## Inclui degradação de fome/sede e eventos correspondentes.

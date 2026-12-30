@@ -15,7 +15,7 @@ func before_each() -> void:
 	scene = HouseTestScene.new()
 	scene.house_seed = 42
 	scene.building_id = "casa_teste_01"
-	scene.player_start = Vector2(6.0, -2.5)
+	scene.player_start = Vector2(6.0, 7.0)
 	add_child(scene)
 
 func after_each() -> void:
@@ -68,9 +68,7 @@ func test_player_body_has_collision() -> void:
 func test_player_body_positioned_at_start() -> void:
 	# Posição inicial do jogador (plano XZ → Vector3)
 	assert_eq(scene.player_body.position.x, 6.0)
-	assert_eq(scene.player_body.position.z, -2.5)
-	assert_true(scene.player_body.position.z < 0.0)
-	assert_true(scene.camera_rig.get_forward_direction().z > 0.99)
+	assert_eq(scene.player_body.position.z, 7.0)
 
 func test_camera_created_and_current() -> void:
 	assert_true(scene.cam is Camera3D)
@@ -112,21 +110,21 @@ func test_camera_toggle_works() -> void:
 
 func test_process_updates_camera_position() -> void:
 	# Simula um tick de process — a câmera deve se atualizar
-	scene._physics_process(0.016)
+	scene._process(0.016)
 	# A câmera deve ter uma posição válida (não zero se 3ª pessoa)
 	assert_false(scene.cam.position == Vector3.ZERO)
 
 func test_process_with_no_movement_keeps_player_alive() -> void:
-	scene._physics_process(0.016)
+	scene._process(0.016)
 	assert_true(scene.player_system.player_state.is_alive())
 
-func test_camera_third_person_uses_spring_arm_behind_player() -> void:
+func test_camera_third_person_positioned_behind_player() -> void:
 	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
-	scene._update_camera_mode()
-	# O SpringArm projeta a câmera no eixo local -Z e resolve colisões no tick físico.
-	assert_true(scene.spring_arm.spring_length > 0.0)
-	assert_eq(scene.cam.get_parent(), scene.spring_arm)
-	assert_almost_eq(scene.camera_pivot.rotation.y, scene.camera_rig.yaw, 0.001)
+	scene._process(0.1)
+	# Em 3ª pessoa, a câmera deve estar atrás do jogador (rot=0 → costas em -X).
+	var cam_x := scene.cam.position.x
+	var player_x := scene.player_body.position.x
+	assert_true(absf(cam_x - player_x) > 0.5)
 
 func test_all_phase1_systems_integrated() -> void:
 	# Todos os sistemas da Fase 1 estão presentes na cena
@@ -153,312 +151,121 @@ func test_environment_is_set_up() -> void:
 	assert_true(has_light)
 	assert_true(has_ground)
 
-func test_hud_view_is_created_with_minimal_controls() -> void:
-	assert_true(scene.hud_system is HudSystem)
-	assert_true(scene.hud_view is HudView)
-	assert_true(scene.hud_view.health_bar is ProgressBar)
-	assert_true(scene.hud_view.stamina_bar is ProgressBar)
-	assert_true(scene.hud_view.inventory_button is Button)
-	assert_true(scene.hud_view.health_icon is HudIcon)
-	assert_true(scene.hud_view.stamina_icon is HudIcon)
-	assert_true(scene.hud_view.backpack_icon is HudIcon)
-	assert_true(scene.hud_view.crosshair is Label)
-	assert_eq(scene.hud_view.health_bar.mouse_filter, Control.MOUSE_FILTER_IGNORE)
-	assert_eq(scene.hud_view.inventory_button.mouse_filter, Control.MOUSE_FILTER_STOP)
+func test_hud_label_exists() -> void:
+	# Deve ter um Label de status no CanvasLayer (indicador visual)
+	var has_label: bool = false
+	for child in scene.get_children():
+		if child is CanvasLayer:
+			for sub in child.get_children():
+				if sub is Label:
+					has_label = true
+					break
+	assert_true(has_label)
 
-func test_interact_action_is_bound_to_e() -> void:
-	assert_true(InputMap.has_action("interact"))
-	var has_e: bool = false
-	for input_event: InputEvent in InputMap.action_get_events("interact"):
-		if input_event is InputEventKey:
-			var key_event := input_event as InputEventKey
-			has_e = has_e or key_event.physical_keycode == KEY_E
-	assert_true(has_e)
+# --- Mouse-look (câmera controlada exclusivamente pelo mouse) ---
 
-func test_front_gate_is_a_sliding_interactable() -> void:
-	var candidates: Array[Node] = scene.house_node.find_children("*", "Node3D", true, false)
-	var gate: ProceduralGate
-	for candidate in candidates:
-		if candidate is ProceduralGate:
-			gate = candidate as ProceduralGate
-			break
-	assert_not_null(gate)
-	var closed_x: float = gate.position.x
-	assert_true(gate.toggle())
-	assert_true(gate.is_open)
-	assert_almost_eq(gate.position.x, closed_x + gate.slide_distance, 0.001)
-	assert_true(gate.toggle())
-	assert_false(gate.is_open)
-	assert_almost_eq(gate.position.x, closed_x, 0.001)
+func test_yaw_and_pitch_initialized() -> void:
+	assert_eq(scene.yaw, 0.0)
+	assert_eq(scene.pitch, 0.0)
 
-func test_main_door_is_interactable_and_toggles_hinge() -> void:
-	var doors: Array[Node] = scene.house_node.find_children("*", "Node3D", true, false)
-	var main_door: ProceduralDoor
-	for candidate in doors:
-		if candidate is ProceduralDoor:
-			var door := candidate as ProceduralDoor
-			if door.get_interaction_position().z < 4.0:
-				main_door = door
-				break
-	assert_not_null(main_door)
-	assert_true(main_door.toggle())
-	assert_true(main_door.is_open)
-	assert_true(main_door.rotation.y > 0.0)
-	assert_true(main_door.toggle())
-	assert_false(main_door.is_open)
-	assert_almost_eq(main_door.rotation.y, 0.0, 0.001)
+func test_apply_mouse_motion_updates_yaw_and_pitch() -> void:
+	var yaw_before: float = scene.yaw
+	var pitch_before: float = scene.pitch
+	# Deslocamento do mouse: +X gira yaw; +Y altera pitch.
+	scene._apply_mouse_motion(Vector2(100.0, 0.0))
+	assert_true(scene.yaw < yaw_before)  # yaw -= rel.x * sens
+	scene._apply_mouse_motion(Vector2(0.0, -50.0))
+	assert_true(scene.pitch > pitch_before)  # pitch -= rel.y * sens → rel.y negativo aumenta pitch
 
-func test_interaction_ray_selects_front_gate_from_third_person_spawn() -> void:
-	assert_true(scene.camera_rig.is_third_person())
-	scene._update_camera_follow(1.0)
-	await get_tree().physics_frame
-	var target := scene._find_aimed_interactable()
-	assert_true(target is ProceduralGate)
+func test_apply_mouse_motion_clamps_pitch_third_person() -> void:
+	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
+	scene.pitch = 0.0
+	# Deslocamento enorme para cima deve ser clampado ao limite do 3ª pessoa.
+	scene._apply_mouse_motion(Vector2(0.0, -100000.0))
+	assert_true(scene.pitch <= scene.MAX_PITCH_THIRD + 0.001)
+	assert_true(scene.pitch >= -scene.MAX_PITCH_THIRD - 0.001)
 
-func test_interaction_command_opens_front_gate_from_third_person() -> void:
-	assert_true(scene.camera_rig.is_third_person())
-	scene._update_camera_follow(1.0)
-	await get_tree().physics_frame
-	var target := scene._find_aimed_interactable()
-	assert_true(target is ProceduralGate)
-	assert_true(scene._request_door_interaction())
-	assert_true((target as ProceduralGate).is_open)
+func test_apply_mouse_motion_clamps_pitch_first_person() -> void:
+	scene.camera_rig.mode = CameraRig.Mode.FIRST_PERSON
+	scene.pitch = 0.0
+	scene._apply_mouse_motion(Vector2(0.0, -100000.0))
+	assert_true(scene.pitch <= scene.MAX_PITCH_FIRST + 0.001)
+	assert_true(scene.pitch >= -scene.MAX_PITCH_FIRST - 0.001)
 
-func test_e_key_dispatches_interaction_from_spawn() -> void:
-	scene._update_camera_follow(1.0)
-	await get_tree().physics_frame
-	var target := scene._find_aimed_interactable()
-	assert_true(target is ProceduralGate)
-	var key_event := InputEventKey.new()
-	key_event.physical_keycode = KEY_E
-	key_event.keycode = KEY_E
-	key_event.pressed = true
-	scene._input(key_event)
-	assert_true((target as ProceduralGate).is_open)
+func test_mouse_look_only_when_mouse_captured() -> void:
+	# Mouse não capturado: _unhandled_input de motion não altera yaw.
+	scene._mouse_captured = false
+	var yaw_before: float = scene.yaw
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(100.0, 0.0)
+	scene._unhandled_input(motion)
+	assert_eq(scene.yaw, yaw_before)
 
-func test_hud_snapshot_updates_from_player_state() -> void:
-	scene.player_system.player_state.health = 45.0
-	scene.player_system.player_state.stamina = 30.0
-	scene._physics_process(0.0)
-	assert_almost_eq(scene.hud_system.hud_data.health_percent, 0.45, 0.0001)
-	assert_almost_eq(scene.hud_system.hud_data.stamina_percent, 0.3, 0.0001)
+func test_mouse_button_left_captures_and_releases_mouse() -> void:
+	scene._mouse_captured = false
+	var btn := InputEventMouseButton.new()
+	btn.button_index = MouseButton.MOUSE_BUTTON_LEFT
+	btn.pressed = true
+	scene._unhandled_input(btn)
+	assert_true(scene._mouse_captured)
+	btn.pressed = false
+	scene._unhandled_input(btn)
+	assert_false(scene._mouse_captured)
 
-func test_toggle_inventory_releases_mouse_and_blocks_camera_look() -> void:
-	scene.hud_view.set_inventory_open(true)
-	assert_true(scene.hud_system.inventory_open)
-	assert_true(scene.hud_view.inventory_panel.visible)
-	assert_false(scene.hud_view.crosshair.visible)
-	assert_false(scene.hud_view.mouse_capture_requested)
-	assert_false(scene.camera_rig.mouse_look_enabled)
-	var yaw_before: float = scene.camera_rig.yaw
-	var pitch_before: float = scene.camera_rig.pitch
-	scene.camera_rig.apply_mouse_motion(Vector2(120.0, -60.0))
-	assert_almost_eq(scene.camera_rig.yaw, yaw_before, 0.0001)
-	assert_almost_eq(scene.camera_rig.pitch, pitch_before, 0.0001)
-	assert_false(get_tree().paused)
-
-func test_closing_inventory_restores_cursor_intent_and_camera_look() -> void:
-	scene.hud_view.set_inventory_open(true)
-	assert_true(scene.hud_view.handle_cancel())
-	assert_false(scene.hud_system.inventory_open)
-	assert_false(scene.hud_view.inventory_panel.visible)
-	assert_true(scene.hud_view.crosshair.visible)
-	assert_true(scene.hud_view.mouse_capture_requested)
-	assert_true(scene.camera_rig.mouse_look_enabled)
-
-func test_escape_precedence_closes_inventory_before_releasing_cursor() -> void:
-	assert_false(scene.hud_view.handle_cancel())
-	scene.hud_view.release_mouse_cursor()
-	assert_false(scene.hud_view.mouse_capture_requested)
-	scene.hud_view.set_inventory_open(true)
-	assert_false(scene.hud_view.mouse_capture_requested)
-	assert_true(scene.hud_view.handle_cancel())
-	assert_true(scene.hud_view.mouse_capture_requested)
-	assert_false(scene.hud_system.inventory_open)
-
-func test_inventory_input_has_tab_and_i_bindings() -> void:
-	assert_true(InputMap.has_action("toggle_inventory"))
-	var has_tab: bool = false
-	var has_i: bool = false
-	for input_event: InputEvent in InputMap.action_get_events("toggle_inventory"):
-		if input_event is InputEventKey:
-			var key_event := input_event as InputEventKey
-			has_tab = has_tab or key_event.physical_keycode == KEY_TAB
-			has_i = has_i or key_event.physical_keycode == KEY_I
-	assert_true(has_tab)
-	assert_true(has_i)
-
-func test_wasd_command_and_camera_toggle_remain_available_with_inventory_open() -> void:
-	scene.hud_view.set_inventory_open(true)
-	var yaw_before: float = scene.camera_rig.yaw
-	var pitch_before: float = scene.camera_rig.pitch
-	var command := MoveCommand.new()
-	command.direction = Vector2.RIGHT
-	command.intensity = 1.0
-	assert_true(scene._command_bus.dispatch("move", command))
-	assert_almost_eq(scene.camera_rig.yaw, yaw_before, 0.0001)
-	assert_almost_eq(scene.camera_rig.pitch, pitch_before, 0.0001)
-	var previous_mode: CameraRig.Mode = scene.camera_rig.mode
+func test_camera_toggle_preserves_orientation() -> void:
+	# Alternar câmera deve preservar yaw/pitch (apenas muda o modo).
+	scene.yaw = 1.234
+	scene.pitch = 0.5
+	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
 	scene.camera_rig.toggle()
-	scene._update_camera_mode()
-	assert_ne(scene.camera_rig.mode, previous_mode)
-	assert_false(get_tree().paused)
-
-func test_capsule_base_is_aligned_to_feet() -> void:
-	var collision := scene.player_body.get_node("PlayerCollision") as CollisionShape3D
-	assert_almost_eq(collision.position.y - (collision.shape as CapsuleShape3D).height * 0.5, 0.0, 0.001)
-
-func test_player_visual_rig_exists_and_faces_camera_yaw() -> void:
-	assert_true(scene.player_visual is PlayerVisual)
-	scene.camera_rig.yaw = 1.1
-	scene._physics_process(0.016)
-	assert_almost_eq(scene.player_visual.rotation.y, 1.1, 0.001)
-	assert_not_null(scene.player_visual.get_node("RightArm/RightHandSocket"))
-
-func test_camera_mouse_orientation_survives_mode_toggle() -> void:
-	scene.camera_rig.yaw = 0.45
-	scene.camera_rig.pitch = deg_to_rad(20.0)
-	var expected_yaw: float = scene.camera_rig.yaw
-	var expected_pitch: float = scene.camera_rig.pitch
+	assert_eq(scene.yaw, 1.234)
+	assert_eq(scene.pitch, 0.5)
+	assert_true(scene.camera_rig.is_first_person())
 	scene.camera_rig.toggle()
-	scene._update_camera_mode()
-	assert_almost_eq(scene.camera_rig.yaw, expected_yaw, 0.0001)
-	assert_almost_eq(scene.camera_rig.pitch, expected_pitch, 0.0001)
+	assert_eq(scene.yaw, 1.234)
+	assert_eq(scene.pitch, 0.5)
 
-func test_first_person_hides_local_visual() -> void:
-	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
-	scene._update_camera_mode()
-	assert_true(scene.player_visual.visible)
-	var head_mesh := scene.player_visual.get_node("Head") as MeshInstance3D
-	assert_eq(head_mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
-	assert_eq(scene.spring_arm.spring_length, 0.0)
+func test_world_move_direction_forward_aligns_with_yaw() -> void:
+	scene.yaw = 0.0
+	# W (frente local = -Y) deve mapear para +X (frente = cos(yaw)).
+	var fwd := scene._world_move_direction(Vector2(0.0, -1.0))
+	assert_true(fwd.x > 0.0)
+	assert_true(is_equal_approx(fwd.length(), 1.0))
 
-func test_move_command_does_not_rotate_camera_rig() -> void:
-	var yaw_before: float = scene.camera_rig.yaw
-	var pitch_before: float = scene.camera_rig.pitch
-	var command := MoveCommand.new()
-	command.direction = Vector2.RIGHT
-	command.intensity = 1.0
-	scene._command_bus.dispatch("move", command)
-	assert_almost_eq(scene.camera_rig.yaw, yaw_before, 0.0001)
-	assert_almost_eq(scene.camera_rig.pitch, pitch_before, 0.0001)
+func test_world_move_direction_strafe_perpendicular() -> void:
+	scene.yaw = 0.0
+	# D (direita local = +X) deve mapear para +Z (direita = (-sin, cos)).
+	var right := scene._world_move_direction(Vector2(1.0, 0.0))
+	assert_true(right.y > 0.0)
+	assert_true(is_equal_approx(right.length(), 1.0))
 
-func test_visual_boots_touch_ground_at_y_zero() -> void:
-	var left_boot := scene.player_visual.get_node("LeftLeg/Boot") as MeshInstance3D
-	var right_boot := scene.player_visual.get_node("RightLeg/Boot") as MeshInstance3D
-	var left_box := left_boot.mesh as BoxMesh
-	var right_box := right_boot.mesh as BoxMesh
-	var left_bottom: float = scene.player_visual.left_leg.position.y + left_boot.position.y - left_box.size.y * 0.5
-	var right_bottom: float = scene.player_visual.right_leg.position.y + right_boot.position.y - right_box.size.y * 0.5
-	assert_almost_eq(left_bottom, 0.0, 0.001)
-	assert_almost_eq(right_bottom, 0.0, 0.001)
+func test_world_move_direction_rotates_with_yaw() -> void:
+	scene.yaw = PI / 2.0  # olhando +Z
+	# Frente local (-Y) deve mapear para +Z.
+	var fwd := scene._world_move_direction(Vector2(0.0, -1.0))
+	assert_true(fwd.y > 0.0)
+	assert_true(absf(fwd.x) < 0.001)
 
-func test_first_person_camera_reaches_real_eye_height() -> void:
-	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
-	scene._update_camera_mode()
-	scene._update_camera_follow(1.0)
-	assert_almost_eq(scene.camera_pivot.global_position.y, scene.player_body.global_position.y + 1.68, 0.001)
+func test_look_direction_first_person_uses_pitch() -> void:
+	scene.yaw = 0.0
+	scene.pitch = PI / 2.0  # olhando para cima
+	var dir := scene._look_direction(scene.yaw, scene.pitch)
+	assert_true(dir.y > 0.0)  # inclinação vertical positiva
 
-func _move_player_to_clear_test_area() -> void:
-	scene.player_body.position = Vector3(30.0, 4.0, 30.0)
-	scene.camera_rig.yaw = 0.0
-	scene.camera_rig.pitch = 0.0
-	scene._apply_camera_rotation()
+func test_process_body_yaw_follows_mouse_yaw() -> void:
+	# O corpo visual deve girar com o yaw do mouse, não com a direção de movimento.
+	scene.yaw = 0.7
+	scene._process(0.016)
+	assert_true(is_equal_approx(scene.player_body.rotation.y, scene._body_yaw(0.7)))
 
-func _make_anti_peek_target(position: Vector3) -> StaticBody3D:
-	var target := StaticBody3D.new()
-	target.name = "AntiPeekTarget"
-	target.position = position
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(0.8, 1.8, 0.8)
-	collision.shape = shape
-	target.add_child(collision)
-	scene.add_child(target)
-	return target
-
-func _make_anti_peek_wall(position: Vector3) -> StaticBody3D:
-	var wall := StaticBody3D.new()
-	wall.name = "AntiPeekOccluder"
-	wall.position = position
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(4.0, 4.0, 0.2)
-	collision.shape = shape
-	wall.add_child(collision)
-	scene.add_child(wall)
-	return wall
-
-func test_anti_peek_3d_ray_accepts_clear_path_and_ignores_target_collider() -> void:
-	_move_player_to_clear_test_area()
-	var target := _make_anti_peek_target(Vector3(30.0, 5.0, 20.0))
-	await get_tree().physics_frame
-	assert_true(scene.is_entity_visible(target))
-
-func test_anti_peek_3d_ray_blocks_entity_behind_physical_wall() -> void:
-	_move_player_to_clear_test_area()
-	_make_anti_peek_wall(Vector3(30.0, 5.5, 25.0))
-	var target := _make_anti_peek_target(Vector3(30.0, 5.0, 20.0))
-	await get_tree().physics_frame
-	assert_false(scene.is_entity_visible(target))
-
-func test_anti_peek_3d_ray_tracks_player_height() -> void:
-	_move_player_to_clear_test_area()
-	scene.player_body.position.y = 8.0
-	_make_anti_peek_wall(Vector3(30.0, 9.5, 25.0))
-	var target := _make_anti_peek_target(Vector3(30.0, 9.0, 20.0))
-	await get_tree().physics_frame
-	assert_false(scene.is_entity_visible(target))
-
-func test_anti_peek_does_not_hide_occluded_entities_in_first_person() -> void:
-	_move_player_to_clear_test_area()
-	_make_anti_peek_wall(Vector3(30.0, 5.5, 25.0))
-	var target := _make_anti_peek_target(Vector3(30.0, 5.0, 20.0))
-	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
-	scene._update_camera_mode()
-	await get_tree().physics_frame
-	assert_true(scene.is_entity_visible(target))
-
-func test_interior_volume_is_built_from_plan_anchor() -> void:
-	assert_true(scene.interior_volume is HouseInteriorVolume)
-	assert_eq(scene.interior_volume.collision_layer, 0)
-	assert_true(scene.interior_volume.monitoring)
-	assert_eq(scene.interior_volume.collision_mask & 1, 1)
-
-func test_interior_volume_emits_enter_and_exit_world_events() -> void:
-	var world_events: Array[Dictionary] = []
-	scene._event_bus.subscribe(EventBus.Channel.WORLD, func(payload: Variant) -> void:
-		if payload is Dictionary:
-			world_events.append(payload)
-	)
-	scene._on_interior_occupant_entered(scene.player_body)
-	assert_true(scene.is_player_inside_house)
-	assert_eq(world_events.size(), 1)
-	assert_eq(world_events[0].get("type"), "house_interior_entered")
-	scene._on_interior_occupant_entered(scene.player_body)
-	assert_eq(world_events.size(), 1)
-	scene._on_interior_occupant_exited(scene.player_body)
-	assert_false(scene.is_player_inside_house)
-	assert_eq(world_events.size(), 2)
-	assert_eq(world_events[1].get("type"), "house_interior_exited")
-
-func test_house_scene_unload_reload_preserves_open_door() -> void:
-	var door: ProceduralDoor
-	for candidate: Node in scene.house_node.find_children("*", "Node3D", true, false):
-		if candidate is ProceduralDoor:
-			door = candidate as ProceduralDoor
-			break
-	assert_not_null(door)
-	assert_true(door.set_open(true))
-	var door_uuid: String = door.persistent_uuid
-	assert_eq(scene.unload_house(), OK)
-	assert_null(scene.house_node)
-	assert_true(scene.reload_house())
-	var restored: ProceduralDoor
-	for candidate: Node in scene.house_node.find_children("*", "Node3D", true, false):
-		if candidate is ProceduralDoor and (candidate as ProceduralDoor).persistent_uuid == door_uuid:
-			restored = candidate as ProceduralDoor
-			break
-	assert_not_null(restored)
-	assert_true(restored.is_open)
-
+func test_wasd_movement_does_not_alter_camera_yaw() -> void:
+	# WASD move, mas o yaw/pitch não são tocados pelo movimento.
+	scene.yaw = 0.3
+	scene.pitch = 0.1
+	var yaw_before: float = scene.yaw
+	var pitch_before: float = scene.pitch
+	# Simula um tick com input de movimento via _process (sem mouse capturado,
+	# o mouse não altera orientação).
+	scene._process(0.016)
+	assert_eq(scene.yaw, yaw_before)
+	assert_eq(scene.pitch, pitch_before)

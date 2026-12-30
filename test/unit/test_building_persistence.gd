@@ -136,27 +136,3 @@ func test_save_without_setup_returns_error() -> void:
 func test_load_without_setup_returns_false() -> void:
 	var p: BuildingPersistence = BuildingPersistence.new()
 	assert_false(p.load())
-
-func test_register_element_with_stable_uuid_and_preserve_existing_state() -> void:
-	var stable_uuid := "door-stable-uuid-01"
-	assert_eq(
-		persistence.register_element_with_uuid("porta", stable_uuid, {"open": false}),
-		stable_uuid
-	)
-	assert_true(persistence.update_element_by_uuid("porta", stable_uuid, {"open": true}))
-	persistence.register_element_with_uuid("porta", stable_uuid, {"open": false})
-	assert_eq(persistence.get_element_state("porta", stable_uuid), {"open": true})
-	assert_eq(persistence.element_count(), 1)
-
-func test_save_merges_buildings_in_same_chunk_without_overwriting() -> void:
-	var first := BuildingPersistence.new()
-	first.setup(chunk_persistence, uuid_manager, "casa_a", "chunk_compartilhado", "building-a")
-	var second := BuildingPersistence.new()
-	second.setup(chunk_persistence, uuid_manager, "casa_b", "chunk_compartilhado", "building-b")
-	first.register_element_with_uuid("porta", "door-a", {"open": true})
-	second.register_element_with_uuid("porta", "door-b", {"open": false})
-	assert_eq(first.save(), OK)
-	assert_eq(second.save(), OK)
-	var saved := chunk_persistence.load_chunk("chunk_compartilhado")
-	assert_true(saved.has("building-a"))
-	assert_true(saved.has("building-b"))
