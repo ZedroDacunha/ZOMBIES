@@ -610,6 +610,8 @@ func test_player_can_walk_from_front_ramp_through_open_house_door() -> void:
 		scene.player_body.move_and_slide()
 		await get_tree().physics_frame
 	scene.set_physics_process(true)
-	assert_true(scene.player_body.global_position.x > 3.90)
-	assert_true(scene.player_body.global_position.x < 4.50)
-	assert_true(scene.player_body.global_position.z > 3.70)
+	var final_position: Vector3 = scene.player_body.global_position
+	print("HOUSE_ENTRY_ROUTE_FINAL_POSITION=", final_position)
+	assert_true(final_position.x > 3.90, "Jogador saiu da faixa lateral do vão: %s" % final_position)
+	assert_true(final_position.x < 4.50, "Jogador saiu da faixa lateral do vão: %s" % final_position)
+	assert_true(final_position.z > 3.70, "Jogador ficou bloqueado antes de entrar: %s" % final_position)
