@@ -118,13 +118,13 @@ func test_process_with_no_movement_keeps_player_alive() -> void:
 	scene._physics_process(0.016)
 	assert_true(scene.player_system.player_state.is_alive())
 
-func test_camera_third_person_positioned_behind_player() -> void:
+func test_camera_third_person_uses_spring_arm_behind_player() -> void:
 	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
-	scene._physics_process(0.1)
-	# Em 3ª pessoa, a câmera deve estar atrás do jogador (rot=0 → costas em -X).
-	var cam_z: float = scene.cam.global_position.z
-	var player_z: float = scene.player_body.global_position.z
-	assert_true(cam_z < player_z)
+	scene._update_camera_mode()
+	# O SpringArm projeta a câmera no eixo local -Z e resolve colisões no tick físico.
+	assert_true(scene.spring_arm.spring_length > 0.0)
+	assert_eq(scene.cam.get_parent(), scene.spring_arm)
+	assert_almost_eq(scene.camera_pivot.rotation.y, scene.camera_rig.yaw, 0.001)
 
 func test_all_phase1_systems_integrated() -> void:
 	# Todos os sistemas da Fase 1 estão presentes na cena
