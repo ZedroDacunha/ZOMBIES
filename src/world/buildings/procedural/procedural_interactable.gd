@@ -1,8 +1,10 @@
-## Base de interação para portas e portões procedurais.
+## Base de interação persistente para portas e portões procedurais.
 class_name ProceduralInteractable
 extends Node3D
 
 @export var interaction_offset: Vector3 = Vector3(0.0, 1.0, 0.0)
+@export var persistent_type: String = "interactable"
+@export var persistent_uuid: String = ""
 var is_open: bool = false
 var is_locked: bool = false
 
@@ -13,7 +15,6 @@ func set_locked(locked: bool) -> void:
 	is_locked = locked
 	set_meta("locked", is_locked)
 
-## Atualiza o estado lógico. Subclasses aplicam a transformação visual/física.
 func set_open(open: bool) -> bool:
 	if open and is_locked:
 		return false

@@ -599,7 +599,25 @@ por uma, com teste GUT ao final de cada grupo.
   4. HUD diegético (vida/estamina/botão inventário).
   5. Modelo de casa fronteiriça (fachada).
   6. Interior determinístico por seed.
-  7. Persistência de alterações da casa.
+  7. Persistência de alterações da casa (UUIDs da planta, save/load automático
+     no unload/reload, estados de portas/portão e volume interno/externo).
+
+#### Conclusão da Fase 1 — Checklist 7 (persistência da casa)
+
+- `BuildingPersistence` registra portas, janelas e portões usando os UUIDs
+  determinísticos gerados pela planta; o método legado `register_element`
+  permanece compatível para sistemas que ainda geram UUID localmente.
+- O save da casa atualiza somente a entrada do edifício dentro do `ChunkState`
+  existente, preservando as outras construções que compartilham o mesmo chunk.
+- `HouseSystem.save_house` captura estado aberto/trancado de portas e portões;
+  `unload_house` salva antes de remover a cena/cache. Ao recriar a casa, o estado
+  é aplicado novamente aos nós correspondentes pelo UUID.
+- O volume `HouseInteriorVolume` usa a âncora `area_interior` da planta e emite
+  `WORLD/house_interior_entered` e `WORLD/house_interior_exited`; ele não pausa
+  o mundo nem depende da câmera/HUD.
+- A geometria base da casa continua determinística e é reconstruída localmente;
+  apenas o estado diferencial é salvo. Janelas têm registro estável, mas a
+  mecânica de quebrar/reparar vidro permanece para uma fase posterior.
 
 #### Decisões de implementação — Checklist 4 (HUD diegético)
 
