@@ -531,6 +531,11 @@ WARNING: HouseSystem: GLB não encontrado em res://assets/buildings/nao_existe.g
          [2] test_glb_asset_absent_does_not_break (res://test/unit/test_house_system.gd:160)
          [3] _run_test (res://addons/gut/gut.gd:622)
          [4] _test_the_scripts (res://addons/gut/gut.gd:835)
+         [5] test_scripts (res://addons/gut/gut.gd:1047)
+         [6] run_tests (res://addons/gut/gui/GutRunner.gd:198)
+         [7] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
+         [8] main (res://addons/gut/cli/gut_cli.gd:297)
+         [9] _init (res://addons/gut/gut_cmdln.gd:39)
 [32m    [Passed]:  [0mExpected [<null>] to be NULL:  
 [32m    [Passed] [0m
 * test_clear_removes_houses
@@ -565,8 +570,8 @@ WARNING: HouseSystem: GLB não encontrado em res://assets/buildings/nao_existe.g
 [32m    [Passed] [0m
 [32m    [Passed] [0m
 * test_unload_and_recreate_restores_open_door_and_gate_by_uuid
-[32m    [Passed]:  [0mExpected [Door_c9a9a47f-e699-43dd-9096-e2afff45424d:<Node3D#238102252619>(procedural_door.gd)] to be anything but NULL:  
-[32m    [Passed]:  [0mExpected [Gate_359b3998-1da9-4970-bcf0-19de583d0144:<Node3D#239427652755>(procedural_gate.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [Door_c9a9a47f-e699-43dd-9096-e2afff45424d:<Node3D#237917703323>(procedural_door.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [Gate_359b3998-1da9-4970-bcf0-19de583d0144:<Node3D#239243103476>(procedural_gate.gd)] to be anything but NULL:  
 [32m    [Passed] [0m
 [32m    [Passed] [0m
 [32m    [Passed]:  [0m[0] expected to equal [0]:  
@@ -629,15 +634,15 @@ res://test/unit/test_house_test_scene.gd
 [32m    [Passed] [0m
 * test_camera_third_person_uses_spring_arm_behind_player
 [32m    [Passed] [0m
-[32m    [Passed]:  [0m[CameraCollisionArm:<SpringArm3D#387520138179>] expected to equal [CameraCollisionArm:<SpringArm3D#387520138179>]:  
+[32m    [Passed]:  [0m[CameraCollisionArm:<SpringArm3D#387436250743>] expected to equal [CameraCollisionArm:<SpringArm3D#387436250743>]:  
 [32m    [Passed]:  [0m[3.14159274101257324219] expected to equal [3.14159265358979] +/- [0.001]:  
 * test_all_phase1_systems_integrated
-[32m    [Passed]:  [0mExpected [():<Resource#-9223371647908573730>(house_system.gd)] to be anything but NULL:  
-[32m    [Passed]:  [0mExpected [():<Resource#-9223371647673693291>(player_system.gd)] to be anything but NULL:  
-[32m    [Passed]:  [0mExpected [():<Resource#-9223371647606583995>(camera_rig.gd)] to be anything but NULL:  
-[32m    [Passed]:  [0mExpected [House_house-d7028281:<Node3D#389348853369>] to be anything but NULL:  
-[32m    [Passed]:  [0mExpected [Player:<CharacterBody3D#394482683302>] to be anything but NULL:  
-[32m    [Passed]:  [0mExpected [PlayerCamera:<Camera3D#395338321362>] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [():<Resource#-9223371647992459819>(house_system.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [():<Resource#-9223371647757579623>(player_system.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [():<Resource#-9223371647690470027>(camera_rig.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [House_house-d7028281:<Node3D#389264969230>] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [Player:<CharacterBody3D#394398797224>] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [PlayerCamera:<Camera3D#395254435279>] to be anything but NULL:  
 * test_environment_is_set_up
 [32m    [Passed] [0m
 [32m    [Passed] [0m
@@ -658,7 +663,7 @@ res://test/unit/test_house_test_scene.gd
 [32m    [Passed] [0m
 [32m    [Passed] [0m
 * test_front_gate_is_a_sliding_interactable
-[32m    [Passed]:  [0mExpected [Gate_359b3998-1da9-4970-bcf0-19de583d0144:<Node3D#425537310104>(procedural_gate.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [Gate_359b3998-1da9-4970-bcf0-19de583d0144:<Node3D#425486978455>(procedural_gate.gd)] to be anything but NULL:  
 [32m    [Passed] [0m
 [32m    [Passed] [0m
 [32m    [Passed]:  [0m[9.00000000000000000000] expected to equal [9.0] +/- [0.001]:  
@@ -666,7 +671,7 @@ res://test/unit/test_house_test_scene.gd
 [32m    [Passed] [0m
 [32m    [Passed]:  [0m[6.00000000000000000000] expected to equal [6.0] +/- [0.001]:  
 * test_main_door_is_interactable_and_toggles_hinge
-[32m    [Passed]:  [0mExpected [Door_c9a9a47f-e699-43dd-9096-e2afff45424d:<Node3D#432046869547>(procedural_door.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [Door_c9a9a47f-e699-43dd-9096-e2afff45424d:<Node3D#431996538408>(procedural_door.gd)] to be anything but NULL:  
 [32m    [Passed] [0m
 [32m    [Passed] [0m
 [32m    [Passed] [0m
@@ -725,7 +730,7 @@ res://test/unit/test_house_test_scene.gd
 * test_player_visual_rig_exists_and_faces_camera_yaw
 [32m    [Passed] [0m
 [32m    [Passed]:  [0m[1.10000002384185791016] expected to equal [1.1] +/- [0.001]:  
-[32m    [Passed]:  [0mExpected [RightHandSocket:<Marker3D#520429243881>] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [RightHandSocket:<Marker3D#520345357784>] to be anything but NULL:  
 * test_camera_mouse_orientation_survives_mode_toggle
 [32m    [Passed]:  [0m[0.45000000000000001110] expected to equal [0.45] +/- [0.0001]:  
 [32m    [Passed]:  [0m[0.34906585039886589561] expected to equal [0.34906585039887] +/- [0.0001]:  
@@ -752,8 +757,7 @@ res://test/unit/test_house_test_scene.gd
 * test_update_visual_yaw_is_smooth_over_ticks
 [32m    [Passed] [0m
 * test_visual_yaw_returns_to_camera_yaw_after_movement
-[31m    [Failed] [0m
-      at line 394
+[32m    [Passed] [0m
 * test_visual_boots_touch_ground_at_y_zero
 [32m    [Passed]:  [0m[0.00000000372529029846] expected to equal [0.0] +/- [0.001]:  
 [32m    [Passed]:  [0m[0.00000000372529029846] expected to equal [0.0] +/- [0.001]:  
@@ -781,14 +785,14 @@ res://test/unit/test_house_test_scene.gd
 [32m    [Passed]:  [0m[2] expected to equal [2]:  
 [32m    [Passed]:  [0m["house_interior_exited"] expected to equal ["house_interior_exited"]:  
 * test_house_scene_unload_reload_preserves_open_door
-[32m    [Passed]:  [0mExpected [Door_c9a9a47f-e699-43dd-9096-e2afff45424d:<Node3D#674242760019>(procedural_door.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [Door_c9a9a47f-e699-43dd-9096-e2afff45424d:<Node3D#674125319045>(procedural_door.gd)] to be anything but NULL:  
 [32m    [Passed] [0m
 [32m    [Passed]:  [0m[0] expected to equal [0]:  
 [32m    [Passed]:  [0mExpected [<null>] to be NULL:  
 [32m    [Passed] [0m
-[32m    [Passed]:  [0mExpected [Door_c9a9a47f-e699-43dd-9096-e2afff45424d:<Node3D#681389853983>(procedural_door.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [Door_c9a9a47f-e699-43dd-9096-e2afff45424d:<Node3D#681272413285>(procedural_door.gd)] to be anything but NULL:  
 [32m    [Passed] [0m
-[1m53/54 passed.
+[1m54/54 passed.
 [0m[4m
 
 res://test/unit/test_hud_system.gd
@@ -1118,25 +1122,19 @@ res://test/unit/test_zombies.gd
 [33m==============================================
 [0m[33m= Run Summary
 [0m[33m==============================================
-[0m[4m
-res://test/unit/test_house_test_scene.gd
-[0m- test_visual_yaw_returns_to_camera_yaw_after_movement
-[31m    [Failed]:  [0m
-          at line 394
-
+[0m
 Totals
 ------
 Warnings              1
 
 Scripts              14
 Tests               247
-Passing Tests       246
-Failing Tests         1
-Asserts           724/725
-Time              1.025s
+Passing Tests       247
+Asserts             725
+Time              0.771s
 
 
-[31m---- 1 failing tests ----
+[32m---- All tests passed! ----
 [0m
-[1m[INFO]:  [0mExiting with code 1
+[1m[INFO]:  [0mExiting with code 0
 === GUT DIAG END ===
