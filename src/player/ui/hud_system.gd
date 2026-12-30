@@ -1,72 +1,100 @@
-## HudSystem — sistema de HUD diegético (camada Apresentação/View).
+## HudSystem — contrato de dados e intenções da HUD (camada View).
 ##
-## Lê o PlayerState e expone os valores que a interface diegética precisa:
-## vida, estamina, fome, sede, e estado do inventário. O HUD em si é
-## mínimo — apenas indicadores discretos de vida/estamina e um botão
-## de inventário, conforme o PLAN.md (tudo o resto é diegético).
-##
-## Contrato:
-## - Entradas: PlayerState (via referência), eventos de estado
-## - Saídas: HudData com valores prontos para renderização
-## - Dependências: PlayerState, EventBus (canal PLAYER)
+## Lê PlayerState fora dos nós visuais e publica um snapshot normalizado
+## para HudView. Mantém o estado do inventário desacoplado do backend de itens.
 class_name HudSystem
 extends Resource
 
 ## PlayerState monitorado pelo HUD.
 var player_state: PlayerState
 
-## EventBus usado para se registrar a mudanças de estado.
+## EventBus usado para publicar intenções de inventário.
 var event_bus: EventBus
 
-## Dados de HUD prontos para a View consumir.
+## Dados normalizados prontos para a View consumir.
 var hud_data: HudData
 
 ## True se o inventário está aberto.
 var inventory_open: bool = false
 
-## Limiar de vida para alerta crítico (0.0–1.0, 0.3 = 30%).
-@export var critical_health_threshold: float = 0.3
+## Limiar de vida crítica (0.0–1.0).
+@export_range(0.0, 1.0, 0.01) var critical_health_threshold: float = 0.25
 
-## Limiar de estamina para alerta de exaustão.
-@export var low_stamina_threshold: float = 0.2
+## Limiar de estamina baixa (0.0–1.0).
+@export_range(0.0, 1.0, 0.01) var low_stamina_threshold: float = 0.2
 
 func _init() -> void:
 	hud_data = HudData.new()
 
-## Inicializa o sistema com referências aos barramentos e estado.
+## Inicializa com o estado de simulação e o barramento de eventos.
 func setup(state: PlayerState, bus: EventBus) -> void:
 	player_state = state
 	event_bus = bus
 	update()
 
-## Atualiza os dados do HUD a partir do PlayerState atual.
-## Chame a cada tick ou após mudanças de estado.
+## Atualiza o snapshot a partir do PlayerState; não acessa corpo físico.
 func update() -> void:
 	if player_state == null:
 		return
-	hud_data.health_percent = player_state.health / 100.0
-	hud_data.stamina_percent = player_state.stamina / 100.0
-	hud_data.hunger_percent = player_state.hunger / 100.0
-	hud_data.thirst_percent = player_state.thirst / 100.0
-	hud_data.is_alive = player_state.is_alive()
-	hud_data.health_critical = hud_data.health_percent <= critical_health_threshold
-	hud_data.stamina_low = hud_data.stamina_percent <= low_stamina_threshold and hud_data.is_alive
 
-## Alterna o estado do inventário. Retorna o novo estado.
-func toggle_inventory() -> bool:
-	inventory_open = not inventory_open
+	var max_health: float = maxf(player_state.max_health, 0.0)
+	var max_stamina: float = maxf(player_state.max_stamina, 0.0)
+	hud_data.health_percent = _normalized_percent(player_state.health, max_health)
+	hud_data.stamina_percent = _normalized_percent(player_state.stamina, max_stamina)
+	hud_data.hunger_percent = _normalized_percent(player_state.hunger, 100.0)
+	hud_data.thirst_percent = _normalized_percent(player_state.thirst, 100.0)
+	hud_data.is_alive = player_state.is_alive()
+	hud_data.health_critical = (
+		hud_data.is_alive
+		and hud_data.health_percent > 0.0
+		and hud_data.health_percent <= critical_health_threshold
+	)
+	hud_data.stamina_low = (
+		hud_data.is_alive
+		and hud_data.stamina_percent <= low_stamina_threshold
+	)
+	hud_data.stamina_depleted = hud_data.is_alive and hud_data.stamina_percent <= 0.0
 	hud_data.inventory_open = inventory_open
-	if event_bus != null:
-		event_bus.emit(EventBus.Channel.PLAYER, {
-			"type": "inventory_toggled",
-			"open": inventory_open,
-		})
+
+## Normaliza um valor sem permitir NaN, divisão por zero ou percentuais inválidos.
+func _normalized_percent(value: float, maximum: float) -> float:
+	if maximum <= 0.0:
+		return 0.0
+	return clampf(value / maximum, 0.0, 1.0)
+
+## Alterna o inventário e retorna o novo estado.
+func toggle_inventory() -> bool:
+	set_inventory_open(not inventory_open)
 	return inventory_open
 
-## Define o estado do inventário explicitamente.
+## Define a visibilidade do inventário; repetições do mesmo estado são no-op.
 func set_inventory_open(open: bool) -> void:
+	if inventory_open == open:
+		hud_data.inventory_open = open
+		return
+
 	inventory_open = open
 	hud_data.inventory_open = open
+	if event_bus == null:
+		return
+
+	# Mantém o contrato legado do canal PLAYER.
+	event_bus.emit(EventBus.Channel.PLAYER, {
+		"type": "inventory_toggled",
+		"open": inventory_open,
+	})
+	# Canal próprio para o futuro sistema de inventário, sem backend de itens.
+	event_bus.emit(EventBus.Channel.INVENTORY, {
+		"type": "inventory_visibility_changed",
+		"open": inventory_open,
+	})
+
+## Fecha apenas o inventário. Retorna true quando consumiu a intenção de cancelar.
+func handle_cancel() -> bool:
+	if not inventory_open:
+		return false
+	set_inventory_open(false)
+	return true
 
 ## True se a vida está no limiar crítico.
 func is_health_critical() -> bool:
@@ -76,7 +104,7 @@ func is_health_critical() -> bool:
 func is_stamina_low() -> bool:
 	return hud_data.stamina_low
 
-## Reseta o HUD para estado inicial.
+## Reseta o HUD e publica o fechamento se o inventário estava aberto.
 func reset() -> void:
-	inventory_open = false
+	set_inventory_open(false)
 	hud_data.reset()

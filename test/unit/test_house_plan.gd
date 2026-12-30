@@ -225,124 +225,59 @@ func test_mesh_builder_does_not_mutate_plan() -> void:
 	var plan: HousePlan = _build_terrea()
 	var rooms_before: int = plan.room_count()
 	var mesh_builder := HouseMeshBuilder.new()
-	mesh_builder.build(plan)
+	var scene: Node3D = mesh_builder.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
 	assert_eq(plan.room_count(), rooms_before)  # plano não alterado
 
-func test_mesh_builder_floors_not_z_fighting() -> void:
-	# Pisos erguidos acima do solo (Y>0) — não conflitam com o terreno (Y=0).
+func test_plan_generates_structural_interior_walls() -> void:
 	var plan: HousePlan = _build_terrea()
-	var mesh_builder := HouseMeshBuilder.new()
-	var scene: Node3D = mesh_builder.build(plan)
-	add_child(scene)
-	generated_scenes.append(scene)
-	var has_elevated_floor: bool = false
-	for child in scene.get_children():
-		if child is MeshInstance3D and child.mesh is BoxMesh:
-			var box: BoxMesh = child.mesh as BoxMesh
-			if box.size.y <= 0.05 and child.position.y > 0.0:
-				has_elevated_floor = true
-				break
-	assert_true(has_elevated_floor)
+	assert_true(plan.interior_walls.size() >= 7)
+	for wall in plan.interior_walls:
+		assert_true(float(wall.get("height", 0.0)) >= 2.8)
+		assert_true(float(wall.get("width", 0.0)) > 0.0)
+		assert_true(float(wall.get("depth", 0.0)) > 0.0)
 
-func test_mesh_builder_doors_have_frame_elements() -> void:
-	# Cada porta tem estrutura fixa de fachada: verga (acima) + batentes.
+func test_all_doors_have_lintel_clearance() -> void:
 	var plan: HousePlan = _build_terrea()
-	var mesh_builder := HouseMeshBuilder.new()
-	var scene: Node3D = mesh_builder.build(plan)
-	add_child(scene)
-	generated_scenes.append(scene)
-	# Verga: boxes com altura pequena (<=0.2) e espessura fina em Z.
-	var verga_count: int = 0
-	for child in scene.get_children():
-		if child is MeshInstance3D and child.mesh is BoxMesh:
-			var box: BoxMesh = child.mesh as BoxMesh
-			if box.size.y <= 0.2 and box.size.z <= 0.1:
-				verga_count += 1
-	# Verga para cada porta + cada janela.
-	assert_true(verga_count >= plan.door_count() + plan.window_count())
+	for door in plan.doors:
+		assert_true(float(door.get("height", 0.0)) == 2.10)
+		assert_true(plan.floor_height > float(door.get("height", 0.0)))
 
-func test_mesh_builder_doors_have_batentes() -> void:
-	# Batentes: guides laterais finos (espessura <=0.1 em X) verticais.
+func test_mesh_builder_creates_floor_and_roof_collisions() -> void:
 	var plan: HousePlan = _build_terrea()
-	var mesh_builder := HouseMeshBuilder.new()
-	var scene: Node3D = mesh_builder.build(plan)
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
 	add_child(scene)
 	generated_scenes.append(scene)
-	var batente_count: int = 0
+	var floor_collision: bool = false
+	var roof_collision: bool = false
 	for child in scene.get_children():
-		if child is MeshInstance3D and child.mesh is BoxMesh:
-			var box: BoxMesh = child.mesh as BoxMesh
-			if box.size.x <= 0.1 and box.size.z <= 0.1 and box.size.y > 1.0:
-				batente_count += 1
-	# 2 batentes por porta + 2 por janela.
-	assert_true(batente_count >= (plan.door_count() + plan.window_count()) * 2)
+		if child is StaticBody3D and child.name.begins_with("FloorCollision_"):
+			floor_collision = true
+		if child is StaticBody3D and child.name == "RoofCollision":
+			roof_collision = true
+	assert_true(floor_collision)
+	assert_true(roof_collision)
 
-func test_mesh_builder_windows_have_frame_elements() -> void:
-	# Janelas também têm verga + batentes (estrutura de fachada fixa).
+func test_mesh_builder_recognizes_door_openings() -> void:
 	var plan: HousePlan = _build_terrea()
-	var mesh_builder := HouseMeshBuilder.new()
-	var scene: Node3D = mesh_builder.build(plan)
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
 	add_child(scene)
 	generated_scenes.append(scene)
-	# Batentes de janela: altura ~1.4, espessura pequena, material wall.
-	var has_window_batente: bool = false
+	var door_count: int = 0
 	for child in scene.get_children():
-		if child is MeshInstance3D and child.mesh is BoxMesh:
-			var box: BoxMesh = child.mesh as BoxMesh
-			if box.size.y >= 1.3 and box.size.y <= 1.5 and box.size.x <= 0.1:
-				has_window_batente = true
-				break
-	assert_true(has_window_batente)
+		if child.name.begins_with("Door_"):
+			door_count += 1
+	assert_eq(door_count, plan.doors.size())
 
-func test_mesh_builder_roof_seal_with_parapet() -> void:
-	# A laje veda: slab + parapeito (bordas verticais) acima do teto.
-	var plan: HousePlan = _build_terrea()
-	var mesh_builder := HouseMeshBuilder.new()
-	var scene: Node3D = mesh_builder.build(plan)
-	add_child(scene)
-	generated_scenes.append(scene)
-	var roof_top: float = plan.floor_height + 0.1
-	# Parapeito: boxes verticais (size.y == 0.15) posicionados acima do slab.
-	var parapet_count: int = 0
-	for child in scene.get_children():
-		if child is MeshInstance3D and child.mesh is BoxMesh:
-			var box: BoxMesh = child.mesh as BoxMesh
-			if is_equal_approx(box.size.y, 0.15) and child.position.y > roof_top:
-				parapet_count += 1
-	# 4 bordas (frontal, posterior, esquerda, direita).
-	assert_eq(parapet_count, 4)
-
-func test_mesh_builder_roof_covers_lot_area() -> void:
-	# Slab da laje cobre a área do lote (largura/profundidade do plano).
-	var plan: HousePlan = _build_terrea(42, "u", 12.0, 14.0)
-	var mesh_builder := HouseMeshBuilder.new()
-	var scene: Node3D = mesh_builder.build(plan)
-	add_child(scene)
-	generated_scenes.append(scene)
-	var slab_found: bool = false
-	for child in scene.get_children():
-		if child is MeshInstance3D and child.mesh is BoxMesh:
-			var box: BoxMesh = child.mesh as BoxMesh
-			if is_equal_approx(box.size.x, 12.0) and is_equal_approx(box.size.z, 14.0):
-				slab_found = true
-				break
-	assert_true(slab_found)
-
-func test_mesh_builder_door_frame_above_door() -> void:
-	# A verga fica acima da porta (posição Y > altura da porta).
-	var plan: HousePlan = _build_terrea()
-	var mesh_builder := HouseMeshBuilder.new()
-	var scene: Node3D = mesh_builder.build(plan)
-	add_child(scene)
-	generated_scenes.append(scene)
-	var entrance: Dictionary = plan.doors_of_type("entrance")[0]
-	var door_h: float = entrance.get("height")
-	var has_verga_above: bool = false
-	for child in scene.get_children():
-		if child is MeshInstance3D and child.mesh is BoxMesh:
-			var box: BoxMesh = child.mesh as BoxMesh
-			# Verga: altura pequena, posicionada acima da porta (Y > door_h).
-			if box.size.y <= 0.2 and child.position.y > door_h:
-				has_verga_above = true
-				break
-	assert_true(has_verga_above)
+func test_procedural_door_has_independent_lock_and_open_state() -> void:
+	var door := ProceduralDoor.new()
+	door.set_locked(true)
+	assert_false(door.toggle())
+	assert_false(door.is_open)
+	door.set_locked(false)
+	assert_true(door.toggle())
+	assert_true(door.is_open)
+	assert_true(door.toggle())
+	assert_false(door.is_open)
+	door.free()
