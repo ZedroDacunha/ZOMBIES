@@ -71,20 +71,19 @@ func _on_move_command(payload: Variant) -> void:
 	var cmd: MoveCommand = payload as MoveCommand
 	if cmd == null:
 		return
-	# Determina se está em movimento (intensidade > 0, vivo e com estamina).
-	var moving: bool = cmd.intensity > 0.0 and player_state.is_alive()
-	var has_stamina: bool = false
-	if moving:
-		has_stamina = player_state.consume_stamina(STAMINA_DRAIN_PER_SEC * _simulation_delta)
-		if not has_stamina:
-			moving = false  # sem estamina → desacelera
+	# Intenção de movimento não significa movimento permitido: jogador morto
+	# ou sem estamina deve desacelerar até parar, nunca acelerar em direção ao alvo.
+	var has_move_intent: bool = cmd.intensity > 0.0
+	var can_move: bool = has_move_intent and player_state.is_alive()
+	if can_move:
+		can_move = player_state.consume_stamina(STAMINA_DRAIN_PER_SEC * _simulation_delta)
 
-	# Suaviza a velocidade em direção à velocidade alvo (acelera/desacelera).
-	var target_speed: float = MAX_SPEED * cmd.intensity
-	var rate: float = ACCEL_RATE if moving else DECEL_RATE
+	# Só existe velocidade-alvo enquanto o movimento está autorizado.
+	var target_speed: float = MAX_SPEED * clampf(cmd.intensity, 0.0, 1.0) if can_move else 0.0
+	var rate: float = ACCEL_RATE if can_move else DECEL_RATE
 	player_state.speed = lerpf(player_state.speed, target_speed, minf(rate * _simulation_delta, 1.0))
 
-	if moving:
+	if can_move:
 		# Rotação suave na direção do movimento (lerp de ângulo, caminho curto).
 		var target_rotation: float = atan2(cmd.direction.y, cmd.direction.x)
 		player_state.rotation = _lerp_angle(
@@ -97,8 +96,10 @@ func _on_move_command(payload: Variant) -> void:
 		player_state.position += move_dir * player_state.speed * _simulation_delta
 		event_bus.emit(EventBus.Channel.PLAYER, {"type": "moved", "position": player_state.position})
 	else:
-		# Parado: restaura estamina. A rotação mantém o último valor (não gira parado).
-		player_state.restore_stamina(STAMINA_REGEN_PER_SEC * _simulation_delta)
+		# A estamina só regenera quando o jogador solta o comando de movimento.
+		# Segurar movimento exausto não cria ciclos artificiais de mover/regenerar.
+		if not has_move_intent and player_state.is_alive():
+			player_state.restore_stamina(STAMINA_REGEN_PER_SEC * _simulation_delta)
 
 ## Lerp de ângulo (caminho curto). De `from` em direção a `to` por um fator `t` (0..1).
 func _lerp_angle(from: float, to: float, t: float) -> float:
