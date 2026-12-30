@@ -216,3 +216,63 @@ func test_first_person_camera_reaches_real_eye_height() -> void:
 	scene._update_camera_mode()
 	scene._update_camera_follow(1.0)
 	assert_almost_eq(scene.camera_pivot.global_position.y, scene.player_body.global_position.y + 1.68, 0.001)
+
+func _move_player_to_clear_test_area() -> void:
+	scene.player_body.position = Vector3(30.0, 4.0, 30.0)
+	scene.camera_rig.yaw = 0.0
+	scene.camera_rig.pitch = 0.0
+	scene._apply_camera_rotation()
+
+func _make_anti_peek_target(position: Vector3) -> StaticBody3D:
+	var target := StaticBody3D.new()
+	target.name = "AntiPeekTarget"
+	target.position = position
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.8, 1.8, 0.8)
+	collision.shape = shape
+	target.add_child(collision)
+	scene.add_child(target)
+	return target
+
+func _make_anti_peek_wall(position: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	wall.name = "AntiPeekOccluder"
+	wall.position = position
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(4.0, 4.0, 0.2)
+	collision.shape = shape
+	wall.add_child(collision)
+	scene.add_child(wall)
+	return wall
+
+func test_anti_peek_3d_ray_accepts_clear_path_and_ignores_target_collider() -> void:
+	_move_player_to_clear_test_area()
+	var target := _make_anti_peek_target(Vector3(30.0, 5.0, 20.0))
+	await get_tree().physics_frame
+	assert_true(scene.is_entity_visible(target))
+
+func test_anti_peek_3d_ray_blocks_entity_behind_physical_wall() -> void:
+	_move_player_to_clear_test_area()
+	_make_anti_peek_wall(Vector3(30.0, 5.5, 25.0))
+	var target := _make_anti_peek_target(Vector3(30.0, 5.0, 20.0))
+	await get_tree().physics_frame
+	assert_false(scene.is_entity_visible(target))
+
+func test_anti_peek_3d_ray_tracks_player_height() -> void:
+	_move_player_to_clear_test_area()
+	scene.player_body.position.y = 8.0
+	_make_anti_peek_wall(Vector3(30.0, 9.5, 25.0))
+	var target := _make_anti_peek_target(Vector3(30.0, 9.0, 20.0))
+	await get_tree().physics_frame
+	assert_false(scene.is_entity_visible(target))
+
+func test_anti_peek_does_not_hide_occluded_entities_in_first_person() -> void:
+	_move_player_to_clear_test_area()
+	_make_anti_peek_wall(Vector3(30.0, 5.5, 25.0))
+	var target := _make_anti_peek_target(Vector3(30.0, 5.0, 20.0))
+	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
+	scene._update_camera_mode()
+	await get_tree().physics_frame
+	assert_true(scene.is_entity_visible(target))

@@ -259,6 +259,9 @@ o personagem não vê (ao virar uma esquina).
 5. **Resultado:** a 3ª pessoa nunca revela o que a 1ª não veria, preservando imersão e
    anti-trapaça.
 
+**Decisão de implementação (Fase 1):** `AntiPeekSystem` calcula o FOV horizontal no plano XZ por produto escalar entre a direção do olhar e a direção até a entidade; a oclusão usa raycast 3D dos olhos (altura global do jogador + `eye_height`) até a posição global do alvo. A consulta exclui o RID do jogador e o RID do próprio alvo, usa máscara de colisão 3D configurável e só restringe entidades em terceira pessoa. A exceção de proximidade é aplicada depois do FOV e antes do raycast. A API da cena recebe um `Node3D` ativo e retorna elegibilidade de visibilidade. Cada sistema de entidade (zumbis/NPCs) deverá consumir esse retorno antes de exibir a entidade; esses consumidores ainda não existem nesta etapa do projeto.
+
+
 ### 4.3 Tabela de representações diegéticas (HUD mínimo)
 
 **Na tela, apenas:** indicador mínimo de **Vida** e **Estamina** (barra discreta no
