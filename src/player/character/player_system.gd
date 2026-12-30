@@ -74,6 +74,9 @@ func _on_move_command(payload: Variant) -> void:
 	# Intenção de movimento não significa movimento permitido: jogador morto
 	# ou sem estamina deve desacelerar até parar, nunca acelerar em direção ao alvo.
 	var has_move_intent: bool = cmd.intensity > 0.0
+	# Um comando com intensidade, mas sem direção válida, não deve consumir estamina.
+	if has_move_intent and cmd.direction.length_squared() <= 0.000001:
+		return
 	var can_move: bool = has_move_intent and player_state.is_alive()
 	if can_move:
 		can_move = player_state.consume_stamina(STAMINA_DRAIN_PER_SEC * _simulation_delta)
