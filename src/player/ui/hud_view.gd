@@ -192,7 +192,7 @@ func _build_interface() -> void:
 	button_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backpack_icon = HudIcon.new()
 	backpack_icon.glyph = HudIcon.Glyph.BACKPACK
-	backpack_icon.custom_minimum_size = Vector2(15.0, 15.0)
+	backpack_icon.custom_minimum_size = Vector2(18.0, 18.0)
 	backpack_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button_content.add_child(backpack_icon)
 	var shortcut_label := Label.new()
@@ -281,7 +281,7 @@ func _make_status_row(icon_glyph: HudIcon.Glyph, is_health: bool) -> HBoxContain
 
 	var icon := HudIcon.new()
 	icon.glyph = icon_glyph
-	icon.custom_minimum_size = Vector2(16.0, 16.0)
+	icon.custom_minimum_size = Vector2(18.0, 18.0)
 	icon.icon_color = Color(0.82, 0.84, 0.81, 0.84)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
