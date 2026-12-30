@@ -68,7 +68,7 @@ func delete_chunk(chunk_id: String) -> bool:
 	var dir := DirAccess.open(save_dir)
 	if dir == null:
 		return false
-	return dir.remove_file("%s.json" % chunk_id) == OK
+	return dir.remove("%s.json" % chunk_id) == OK
 
 ## Lista os IDs de chunk com save presente.
 func list_chunk_ids() -> Array:
