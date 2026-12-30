@@ -41,15 +41,15 @@ func _build_humanoid() -> void:
 	var hair := _material(Color(0.09, 0.065, 0.045))
 	var backpack_mat := _material(Color(0.12, 0.16, 0.12))
 
-	_make_part(self, "Pelvis", _capsule(0.19, 0.34), denim, Vector3(0.0, 0.91, 0.0))
-	_make_part(self, "Torso", _capsule(0.25, 0.62), olive, Vector3(0.0, 1.31, 0.0))
-	_make_part(self, "Backpack", BoxMesh.new(), backpack_mat, Vector3(0.0, 1.35, 0.19))
+	_make_part(self, "Pelvis", _capsule(0.19, 0.34), denim, Vector3(0.0, 0.77, 0.0))
+	_make_part(self, "Torso", _capsule(0.25, 0.62), olive, Vector3(0.0, 1.12, 0.0))
+	_make_part(self, "Backpack", BoxMesh.new(), backpack_mat, Vector3(0.0, 1.16, 0.19))
 	var backpack_mesh := get_node("Backpack") as MeshInstance3D
 	(backpack_mesh.mesh as BoxMesh).size = Vector3(0.34, 0.43, 0.16)
 
 	left_leg = Node3D.new()
 	left_leg.name = "LeftLeg"
-	left_leg.position = Vector3(-0.105, 0.68, 0.0)
+	left_leg.position = Vector3(-0.105, 0.56, 0.0)
 	add_child(left_leg)
 	_make_part(left_leg, "ThighAndShin", _capsule(0.095, 0.68), denim, Vector3(0.0, -0.08, 0.0))
 	_make_part(left_leg, "Boot", BoxMesh.new(), dark, Vector3(0.0, -0.55, -0.055))
@@ -57,7 +57,7 @@ func _build_humanoid() -> void:
 
 	right_leg = Node3D.new()
 	right_leg.name = "RightLeg"
-	right_leg.position = Vector3(0.105, 0.68, 0.0)
+	right_leg.position = Vector3(0.105, 0.56, 0.0)
 	add_child(right_leg)
 	_make_part(right_leg, "ThighAndShin", _capsule(0.095, 0.68), denim, Vector3(0.0, -0.08, 0.0))
 	_make_part(right_leg, "Boot", BoxMesh.new(), dark, Vector3(0.0, -0.55, -0.055))
@@ -65,14 +65,14 @@ func _build_humanoid() -> void:
 
 	left_arm = Node3D.new()
 	left_arm.name = "LeftArm"
-	left_arm.position = Vector3(-0.29, 1.49, 0.0)
+	left_arm.position = Vector3(-0.29, 1.28, 0.0)
 	add_child(left_arm)
 	_make_part(left_arm, "Sleeve", _capsule(0.085, 0.55), olive, Vector3(0.0, -0.22, 0.0))
 	_make_part(left_arm, "Hand", _capsule(0.055, 0.13), skin, Vector3(0.0, -0.51, -0.01))
 
 	right_arm = Node3D.new()
 	right_arm.name = "RightArm"
-	right_arm.position = Vector3(0.29, 1.49, 0.0)
+	right_arm.position = Vector3(0.29, 1.28, 0.0)
 	add_child(right_arm)
 	_make_part(right_arm, "Sleeve", _capsule(0.085, 0.55), olive, Vector3(0.0, -0.22, 0.0))
 	_make_part(right_arm, "Hand", _capsule(0.055, 0.13), skin, Vector3(0.0, -0.51, -0.01))
@@ -81,10 +81,10 @@ func _build_humanoid() -> void:
 	hand_socket.position = Vector3(0.0, -0.54, -0.06)
 	right_arm.add_child(hand_socket)
 
-	_make_part(self, "Neck", _capsule(0.07, 0.16), skin, Vector3(0.0, 1.69, 0.0))
-	_make_part(self, "Head", _capsule(0.13, 0.27), skin, Vector3(0.0, 1.88, -0.015))
-	_make_part(self, "Hair", _capsule(0.135, 0.12), hair, Vector3(0.0, 2.0, 0.015))
-	_make_part(self, "Face", BoxMesh.new(), skin, Vector3(0.0, 1.87, -0.125))
+	_make_part(self, "Neck", _capsule(0.07, 0.16), skin, Vector3(0.0, 1.45, 0.0))
+	_make_part(self, "Head", _capsule(0.13, 0.27), skin, Vector3(0.0, 1.60, -0.015))
+	_make_part(self, "Hair", _capsule(0.135, 0.12), hair, Vector3(0.0, 1.71, 0.015))
+	_make_part(self, "Face", BoxMesh.new(), skin, Vector3(0.0, 1.59, -0.125))
 	(get_node("Face").mesh as BoxMesh).size = Vector3(0.12, 0.09, 0.025)
 
 func set_first_person_hidden(hidden: bool) -> void:
