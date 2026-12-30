@@ -655,3 +655,27 @@ func test_procedural_pbr_surfaces_use_512_textures_mipmaps_and_anisotropic_filte
 	assert_true(material.normal_texture.get_image().has_mipmaps())
 	assert_true(material.roughness_texture.get_image().has_mipmaps())
 	assert_eq(material.texture_filter, BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC)
+
+
+func test_generated_wall_meshes_respect_outer_and_inner_metric_thickness() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var outer_count: int = 0
+	var inner_count: int = 0
+	for candidate: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		if not candidate.name.begins_with("WallSegment_"):
+			continue
+		var wall_type: String = str(candidate.get_meta("wall_type", ""))
+		var n_min: float = float(candidate.get_meta("wall_n_min", 0.0))
+		var n_max: float = float(candidate.get_meta("wall_n_max", 0.0))
+		var actual_thickness: float = n_max - n_min
+		if wall_type in ["facade", "rear", "left", "right"]:
+			outer_count += 1
+			assert_almost_eq(actual_thickness, 0.20, 0.001, "Parede externa fora da espessura de 20 cm")
+		elif wall_type == "partition":
+			inner_count += 1
+			assert_almost_eq(actual_thickness, 0.15, 0.001, "Divisória interna fora da espessura de 15 cm")
+	assert_true(outer_count >= 4)
+	assert_true(inner_count >= 3)
