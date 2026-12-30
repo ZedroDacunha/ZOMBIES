@@ -22,13 +22,14 @@ func build(
 func _build_boundary_wall_caps_and_piers(root: Node3D, plan: HousePlan, material: StandardMaterial3D) -> void:
 	# Capeamento contínuo, alinhado à espessura real do muro. Não criar pilares
 	# ou volumes salientes que alterem o plano da alvenaria.
-	for wall: Dictionary in plan.boundary_walls:
+	for wall_index: int in plan.boundary_walls.size():
+		var wall: Dictionary = plan.boundary_walls[wall_index]
 		var x: float = float(wall.get("x", 0.0))
 		var z: float = float(wall.get("z", 0.0))
 		var width: float = float(wall.get("width", 1.0))
 		var depth: float = float(wall.get("depth", 0.2))
 		var height: float = float(wall.get("height", 2.2))
-		_add_box(root, "WallCoping", Vector3(width, 0.06, depth), Vector3(x + width * 0.5, height + 0.03, z + depth * 0.5), material)
+		_add_box(root, "WallCoping_%02d" % wall_index, Vector3(width, 0.06, depth), Vector3(x + width * 0.5, height + 0.03, z + depth * 0.5), material)
 
 func _build_house_plinths(root: Node3D, plan: HousePlan, material: StandardMaterial3D) -> void:
 	var plinth_index: int = 0
