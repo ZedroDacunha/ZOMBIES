@@ -94,6 +94,41 @@ func test_dispatch_move_command_moves_player() -> void:
 	assert_true(ok)
 	assert_true(system.player_state.position.y < 0.0)
 
+func test_move_command_decelerates_when_stamina_is_empty() -> void:
+	system.player_state.stamina = 0.0
+	system.player_state.speed = 2.0
+	system.player_state.position = Vector2.ZERO
+	system._simulation_delta = 1.0
+	var cmd := MoveCommand.new()
+	cmd.direction = Vector2.RIGHT
+	cmd.intensity = 1.0
+	system._on_move_command(cmd)
+	assert_eq(system.player_state.speed, 0.0)
+	assert_eq(system.player_state.position, Vector2.ZERO)
+	assert_eq(system.player_state.stamina, 0.0)
+
+func test_move_command_does_not_move_dead_player() -> void:
+	system.player_state.health = 0.0
+	system.player_state.speed = 2.0
+	system.player_state.position = Vector2.ZERO
+	system._simulation_delta = 1.0
+	var cmd := MoveCommand.new()
+	cmd.direction = Vector2.RIGHT
+	cmd.intensity = 1.0
+	system._on_move_command(cmd)
+	assert_eq(system.player_state.speed, 0.0)
+	assert_eq(system.player_state.position, Vector2.ZERO)
+	assert_eq(system.player_state.stamina, 100.0)
+
+func test_stamina_regenerates_after_move_input_is_released() -> void:
+	system.player_state.stamina = 20.0
+	system._simulation_delta = 1.0
+	var cmd := MoveCommand.new()
+	cmd.direction = Vector2.RIGHT
+	cmd.intensity = 0.0
+	system._on_move_command(cmd)
+	assert_eq(system.player_state.stamina, 32.0)
+
 func test_apply_damage_emits_event() -> void:
 	system.apply_damage(25.0, "zombie")
 	var e := _find_event("damaged")
