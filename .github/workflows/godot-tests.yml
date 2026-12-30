@@ -8,6 +8,8 @@ jobs:
   test:
     # Não roda no branch auxiliar de logs de diagnóstico (evitar loop).
     if: github.ref != 'refs/heads/ci-smoke-logs'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
