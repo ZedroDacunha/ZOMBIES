@@ -98,8 +98,8 @@ func _build_humanoid() -> void:
 	pupil_mesh.height = 0.016
 	for side: float in [-1.0, 1.0]:
 		_make_part(self, "EarLeft" if side < 0.0 else "EarRight", _capsule(0.035, 0.07), skin, Vector3(side * 0.13, 1.60, -0.005))
-		_make_part(self, "EyeLeft" if side < 0.0 else "EyeRight", eye_mesh.duplicate(), eye_white, Vector3(side * 0.045, 1.625, -0.151))
-		_make_part(self, "PupilLeft" if side < 0.0 else "PupilRight", pupil_mesh.duplicate(), pupil, Vector3(side * 0.045, 1.625, -0.167))
+		_make_part(self, "EyeLeft" if side < 0.0 else "EyeRight", eye_mesh, eye_white, Vector3(side * 0.045, 1.625, -0.151))
+		_make_part(self, "PupilLeft" if side < 0.0 else "PupilRight", pupil_mesh, pupil, Vector3(side * 0.045, 1.625, -0.167))
 		var brow_mesh := BoxMesh.new()
 		brow_mesh.size = Vector3(0.052, 0.012, 0.014)
 		var brow := _make_part(self, "BrowLeft" if side < 0.0 else "BrowRight", brow_mesh, hair, Vector3(side * 0.045, 1.658, -0.15))
@@ -110,7 +110,7 @@ func _build_humanoid() -> void:
 	_make_part(self, "Mouth", mouth_mesh, dark, Vector3(0.0, 1.548, -0.157))
 	var fringe_mesh := BoxMesh.new()
 	fringe_mesh.size = Vector3(0.18, 0.045, 0.06)
-	_make_part(self, "HairFringe", fringe_mesh, hair, Vector3(0.0, 1.685, -0.105))
+	_make_part(self, "HairFringe", fringe_mesh, hair, Vector3(0.0, 1.685, -0.155))
 
 	# Jaqueta de sobrevivente: gola, zíper, bolsos e alças da mochila.
 	var trim := _material(Color(0.16, 0.19, 0.13))
@@ -123,11 +123,11 @@ func _build_humanoid() -> void:
 	var pocket_mesh := BoxMesh.new()
 	pocket_mesh.size = Vector3(0.105, 0.12, 0.025)
 	_make_part(self, "ChestPocketLeft", pocket_mesh, trim, Vector3(-0.145, 1.22, -0.235))
-	_make_part(self, "ChestPocketRight", pocket_mesh.duplicate(), trim, Vector3(0.145, 1.22, -0.235))
+	_make_part(self, "ChestPocketRight", pocket_mesh, trim, Vector3(0.145, 1.22, -0.235))
 	var pocket_flap_mesh := BoxMesh.new()
 	pocket_flap_mesh.size = Vector3(0.11, 0.025, 0.03)
 	_make_part(self, "ChestPocketFlapLeft", pocket_flap_mesh, olive, Vector3(-0.145, 1.285, -0.238))
-	_make_part(self, "ChestPocketFlapRight", pocket_flap_mesh.duplicate(), olive, Vector3(0.145, 1.285, -0.238))
+	_make_part(self, "ChestPocketFlapRight", pocket_flap_mesh, olive, Vector3(0.145, 1.285, -0.238))
 	var strap_left := _make_part(self, "BackpackStrapLeft", _capsule(0.035, 0.42), backpack_mat, Vector3(-0.19, 1.27, -0.205))
 	var strap_right := _make_part(self, "BackpackStrapRight", _capsule(0.035, 0.42), backpack_mat, Vector3(0.19, 1.27, -0.205))
 	strap_left.rotation.z = deg_to_rad(-10.0)
@@ -140,7 +140,7 @@ func _build_humanoid() -> void:
 	var side_pocket_mesh := BoxMesh.new()
 	side_pocket_mesh.size = Vector3(0.085, 0.22, 0.12)
 	_make_part(self, "BackpackSidePocketLeft", side_pocket_mesh, trim, Vector3(-0.19, 1.12, 0.205))
-	_make_part(self, "BackpackSidePocketRight", side_pocket_mesh.duplicate(), trim, Vector3(0.19, 1.12, 0.205))
+	_make_part(self, "BackpackSidePocketRight", side_pocket_mesh, trim, Vector3(0.19, 1.12, 0.205))
 
 	# Cinto, joelheiras e acabamento das botas.
 	var belt_mesh := BoxMesh.new()
@@ -152,11 +152,11 @@ func _build_humanoid() -> void:
 	var knee_mesh := BoxMesh.new()
 	knee_mesh.size = Vector3(0.13, 0.13, 0.045)
 	_make_part(left_leg, "KneePad", knee_mesh, dark, Vector3(0.0, -0.20, -0.095))
-	_make_part(right_leg, "KneePad", knee_mesh.duplicate(), dark, Vector3(0.0, -0.20, -0.095))
+	_make_part(right_leg, "KneePad", knee_mesh, dark, Vector3(0.0, -0.20, -0.095))
 	var toe_mesh := BoxMesh.new()
 	toe_mesh.size = Vector3(0.17, 0.075, 0.09)
 	_make_part(left_leg, "BootToe", toe_mesh, trim, Vector3(0.0, -0.505, -0.17))
-	_make_part(right_leg, "BootToe", toe_mesh.duplicate(), trim, Vector3(0.0, -0.505, -0.17))
+	_make_part(right_leg, "BootToe", toe_mesh, trim, Vector3(0.0, -0.505, -0.17))
 
 func set_first_person_hidden(hidden: bool) -> void:
 	# A malha local deixa de aparecer na lente, mas continua projetando sombra.
