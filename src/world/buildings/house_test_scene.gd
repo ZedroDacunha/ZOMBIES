@@ -48,8 +48,8 @@ var house_state: HouseState
 const MOUSE_SENSITIVITY: float = 0.0025
 
 ## Limite de pitch (radianos): 1ª pessoa (±85°) e 3ª pessoa (±75°).
-const MAX_PITCH_FIRST: float = deg_to_rad(85.0)
-const MAX_PITCH_THIRD: float = deg_to_rad(75.0)
+const MAX_PITCH_FIRST: float = 85.0 * PI / 180.0
+const MAX_PITCH_THIRD: float = 75.0 * PI / 180.0
 
 ## Orientação da câmera controlada exclusivamente pelo mouse (não pelo WASD).
 ## yaw = ângulo de olhar no plano XZ; pitch = inclinação vertical.
@@ -318,7 +318,7 @@ func _look_direction(yaw_angle: float, pitch_angle: float) -> Vector3:
 func _world_move_direction(local_dir: Vector2) -> Vector2:
 	var forward := Vector2(cos(yaw), sin(yaw))
 	var right := Vector2(-sin(yaw), cos(yaw))
-	return local_dir.x * right - local_dir.y * forward
+	return right * local_dir.x - forward * local_dir.y
 
 ## Aplica o deslocamento do mouse ao yaw/pitch, com clamp do pitch.
 func _apply_mouse_motion(rel: Vector2) -> void:
