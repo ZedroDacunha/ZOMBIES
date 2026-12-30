@@ -87,6 +87,77 @@ func _build_humanoid() -> void:
 	_make_part(self, "Face", BoxMesh.new(), skin, Vector3(0.0, 1.59, -0.125))
 	(get_node("Face").mesh as BoxMesh).size = Vector3(0.12, 0.09, 0.025)
 
+	# Rosto: detalhes discretos que continuam legíveis na câmera aproximada.
+	var eye_white := _material(Color(0.78, 0.72, 0.61), 0.55)
+	var pupil := _material(Color(0.035, 0.03, 0.025), 0.45)
+	var eye_mesh := SphereMesh.new()
+	eye_mesh.radius = 0.018
+	eye_mesh.height = 0.036
+	var pupil_mesh := SphereMesh.new()
+	pupil_mesh.radius = 0.008
+	pupil_mesh.height = 0.016
+	for side: float in [-1.0, 1.0]:
+		_make_part(self, "EarLeft" if side < 0.0 else "EarRight", _capsule(0.035, 0.07), skin, Vector3(side * 0.13, 1.60, -0.005))
+		_make_part(self, "EyeLeft" if side < 0.0 else "EyeRight", eye_mesh.duplicate(), eye_white, Vector3(side * 0.045, 1.625, -0.151))
+		_make_part(self, "PupilLeft" if side < 0.0 else "PupilRight", pupil_mesh.duplicate(), pupil, Vector3(side * 0.045, 1.625, -0.167))
+		var brow_mesh := BoxMesh.new()
+		brow_mesh.size = Vector3(0.052, 0.012, 0.014)
+		var brow := _make_part(self, "BrowLeft" if side < 0.0 else "BrowRight", brow_mesh, hair, Vector3(side * 0.045, 1.658, -0.15))
+		brow.rotation.z = deg_to_rad(side * -5.0)
+	_make_part(self, "Nose", _capsule(0.018, 0.055), skin, Vector3(0.0, 1.585, -0.166))
+	var mouth_mesh := BoxMesh.new()
+	mouth_mesh.size = Vector3(0.035, 0.006, 0.008)
+	_make_part(self, "Mouth", mouth_mesh, dark, Vector3(0.0, 1.548, -0.157))
+	var fringe_mesh := BoxMesh.new()
+	fringe_mesh.size = Vector3(0.18, 0.045, 0.06)
+	_make_part(self, "HairFringe", fringe_mesh, hair, Vector3(0.0, 1.685, -0.105))
+
+	# Jaqueta de sobrevivente: gola, zíper, bolsos e alças da mochila.
+	var trim := _material(Color(0.16, 0.19, 0.13))
+	var metal := _material(Color(0.34, 0.35, 0.31), 0.48)
+	var collar := _make_part(self, "JacketCollar", _capsule(0.105, 0.09), trim, Vector3(0.0, 1.405, -0.015))
+	collar.rotation.x = deg_to_rad(90.0)
+	var zipper_mesh := BoxMesh.new()
+	zipper_mesh.size = Vector3(0.012, 0.34, 0.012)
+	_make_part(self, "JacketZipper", zipper_mesh, metal, Vector3(0.0, 1.12, -0.246))
+	var pocket_mesh := BoxMesh.new()
+	pocket_mesh.size = Vector3(0.105, 0.12, 0.025)
+	_make_part(self, "ChestPocketLeft", pocket_mesh, trim, Vector3(-0.145, 1.22, -0.235))
+	_make_part(self, "ChestPocketRight", pocket_mesh.duplicate(), trim, Vector3(0.145, 1.22, -0.235))
+	var pocket_flap_mesh := BoxMesh.new()
+	pocket_flap_mesh.size = Vector3(0.11, 0.025, 0.03)
+	_make_part(self, "ChestPocketFlapLeft", pocket_flap_mesh, olive, Vector3(-0.145, 1.285, -0.238))
+	_make_part(self, "ChestPocketFlapRight", pocket_flap_mesh.duplicate(), olive, Vector3(0.145, 1.285, -0.238))
+	var strap_left := _make_part(self, "BackpackStrapLeft", _capsule(0.035, 0.42), backpack_mat, Vector3(-0.19, 1.27, -0.205))
+	var strap_right := _make_part(self, "BackpackStrapRight", _capsule(0.035, 0.42), backpack_mat, Vector3(0.19, 1.27, -0.205))
+	strap_left.rotation.z = deg_to_rad(-10.0)
+	strap_right.rotation.z = deg_to_rad(10.0)
+
+	# Mochila com tampa e bolsos laterais, mantendo o volume principal existente.
+	var flap_mesh := BoxMesh.new()
+	flap_mesh.size = Vector3(0.30, 0.075, 0.18)
+	_make_part(self, "BackpackTopFlap", flap_mesh, trim, Vector3(0.0, 1.405, 0.205))
+	var side_pocket_mesh := BoxMesh.new()
+	side_pocket_mesh.size = Vector3(0.085, 0.22, 0.12)
+	_make_part(self, "BackpackSidePocketLeft", side_pocket_mesh, trim, Vector3(-0.19, 1.12, 0.205))
+	_make_part(self, "BackpackSidePocketRight", side_pocket_mesh.duplicate(), trim, Vector3(0.19, 1.12, 0.205))
+
+	# Cinto, joelheiras e acabamento das botas.
+	var belt_mesh := BoxMesh.new()
+	belt_mesh.size = Vector3(0.34, 0.055, 0.22)
+	_make_part(self, "Belt", belt_mesh, dark, Vector3(0.0, 0.785, -0.015))
+	var buckle_mesh := BoxMesh.new()
+	buckle_mesh.size = Vector3(0.055, 0.045, 0.018)
+	_make_part(self, "BeltBuckle", buckle_mesh, metal, Vector3(0.0, 0.785, -0.132))
+	var knee_mesh := BoxMesh.new()
+	knee_mesh.size = Vector3(0.13, 0.13, 0.045)
+	_make_part(left_leg, "KneePad", knee_mesh, dark, Vector3(0.0, -0.20, -0.095))
+	_make_part(right_leg, "KneePad", knee_mesh.duplicate(), dark, Vector3(0.0, -0.20, -0.095))
+	var toe_mesh := BoxMesh.new()
+	toe_mesh.size = Vector3(0.17, 0.075, 0.09)
+	_make_part(left_leg, "BootToe", toe_mesh, trim, Vector3(0.0, -0.505, -0.17))
+	_make_part(right_leg, "BootToe", toe_mesh.duplicate(), trim, Vector3(0.0, -0.505, -0.17))
+
 func set_first_person_hidden(hidden: bool) -> void:
 	# A malha local deixa de aparecer na lente, mas continua projetando sombra.
 	visible = true
