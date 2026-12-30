@@ -281,3 +281,46 @@ func test_procedural_door_has_independent_lock_and_open_state() -> void:
 	assert_true(door.toggle())
 	assert_false(door.is_open)
 	door.free()
+
+
+func test_boundary_wall_height_matches_brazilian_residential_wall() -> void:
+	var plan: HousePlan = _build_terrea()
+	for wall: Dictionary in plan.boundary_walls:
+		assert_almost_eq(float(wall.get("height", 0.0)), 2.20, 0.001)
+
+func test_mesh_builder_creates_continuous_foundation_and_sealed_gable_roof() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	assert_not_null(scene.get_node_or_null("Floor_HouseFoundation"))
+	assert_not_null(scene.get_node_or_null("RoofCollision"))
+	assert_not_null(scene.get_node_or_null("SealedCeiling"))
+	assert_not_null(scene.get_node_or_null("RoofTilesLeft"))
+	assert_not_null(scene.get_node_or_null("RoofTilesRight"))
+
+func test_mesh_builder_adds_weathered_architectural_details() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var masonry_piers: int = 0
+	for child: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		if child.name.begins_with("MasonryPier_"):
+			masonry_piers += 1
+	assert_true(masonry_piers >= 8)
+	var veranda_columns: int = 0
+	for child: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		if child.name.begins_with("VerandaConcreteColumn_"):
+			veranda_columns += 1
+	assert_eq(veranda_columns, 4)
+	assert_not_null(scene.get_node_or_null("ElectricMeterHousing"))
+	assert_not_null(scene.get_node_or_null("MailboxHousing"))
+	assert_not_null(scene.get_node_or_null("FrontWalkway"))
+
+func test_surface_factory_creates_pbr_maps() -> void:
+	var material := HouseSurfaceFactory.create_surface(42, HouseSurfaceFactory.SurfaceKind.PLASTER)
+	assert_not_null(material.albedo_texture)
+	assert_not_null(material.roughness_texture)
+	assert_true(material.normal_enabled)
+	assert_not_null(material.normal_texture)

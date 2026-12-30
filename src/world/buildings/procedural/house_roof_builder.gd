@@ -1,0 +1,211 @@
+## Cobertura estanque com laje interna, telhado cerâmico inclinado e beirais.
+## A geometria das telhas é instanciada em MultiMesh para manter o custo baixo.
+class_name HouseRoofBuilder
+extends RefCounted
+
+const EAVE_OVERHANG: float = 0.55
+const TILE_COURSE_STEP: float = 0.34
+const TILE_LENGTH: float = 0.46
+
+func build(
+	root: Node3D,
+	plan: HousePlan,
+	tile_material: StandardMaterial3D,
+	underlay_material: StandardMaterial3D,
+	ceiling_material: StandardMaterial3D,
+	fascia_material: StandardMaterial3D,
+	wall_material: StandardMaterial3D
+) -> void:
+	var house_front: float = 3.2
+	var house_back: float = plan.lot_depth - 0.2
+	for wall: Dictionary in plan.interior_walls:
+		var wall_type: String = str(wall.get("type", ""))
+		if wall_type == "facade":
+			house_front = float(wall.get("z", house_front))
+		elif wall_type == "rear":
+			house_back = float(wall.get("z", house_back)) + float(wall.get("depth", 0.2))
+
+	var left_eave_x: float = 0.2 - EAVE_OVERHANG
+	var right_eave_x: float = plan.lot_width - 0.2 + EAVE_OVERHANG
+	var roof_front: float = house_front - EAVE_OVERHANG
+	var roof_back: float = house_back + EAVE_OVERHANG
+	var roof_depth: float = roof_back - roof_front
+	var center_x: float = plan.lot_width * 0.5
+	var eave_y: float = plan.floor_height + 0.06
+	var pitch_angle: float = deg_to_rad(18.0)
+	var half_run: float = (right_eave_x - left_eave_x) * 0.5
+	var rise: float = half_run * tan(pitch_angle)
+	var ridge_y: float = eave_y + rise
+	var slope_length: float = sqrt(half_run * half_run + rise * rise)
+	var center_z: float = (roof_front + roof_back) * 0.5
+
+	_build_sealed_ceiling(root, plan, house_front, house_back, ceiling_material)
+	_build_sloped_underlay(root, "RoofUnderlayLeft", Vector3((left_eave_x + center_x) * 0.5, (eave_y + ridge_y) * 0.5, center_z), Vector3(slope_length, 0.08, roof_depth), pitch_angle, underlay_material)
+	_build_sloped_underlay(root, "RoofUnderlayRight", Vector3((right_eave_x + center_x) * 0.5, (eave_y + ridge_y) * 0.5, center_z), Vector3(slope_length, 0.08, roof_depth), -pitch_angle, underlay_material)
+	_build_gable(root, left_eave_x, right_eave_x, eave_y, center_x, ridge_y, house_front - 0.012, true, wall_material)
+	_build_gable(root, left_eave_x, right_eave_x, eave_y, center_x, ridge_y, house_back + 0.012, false, wall_material)
+	_build_tile_slope(root, "RoofTilesLeft", tile_material, left_eave_x, eave_y, center_x, ridge_y, roof_front, roof_depth, pitch_angle, true, plan.seed)
+	_build_tile_slope(root, "RoofTilesRight", tile_material, right_eave_x, eave_y, center_x, ridge_y, roof_front, roof_depth, pitch_angle, false, plan.seed + 1)
+	_build_ridge_cap(root, tile_material, center_x, ridge_y + 0.10, center_z, roof_depth)
+	_build_eave_fascia(root, fascia_material, left_eave_x, right_eave_x, eave_y, roof_front, roof_back)
+
+func _build_sealed_ceiling(root: Node3D, plan: HousePlan, front_z: float, back_z: float, material: StandardMaterial3D) -> void:
+	var width: float = plan.lot_width - 0.4
+	var depth: float = back_z - front_z
+	var center := Vector3(plan.lot_width * 0.5, plan.floor_height + 0.03, (front_z + back_z) * 0.5)
+	var size := Vector3(width, 0.18, depth)
+	var ceiling := MeshInstance3D.new()
+	ceiling.name = "SealedCeiling"
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	ceiling.mesh = mesh
+	ceiling.position = center
+	ceiling.material_override = material
+	root.add_child(ceiling)
+
+	var body := StaticBody3D.new()
+	body.name = "RoofCollision"
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	body.position = center
+	body.add_child(collision)
+	root.add_child(body)
+
+func _build_sloped_underlay(root: Node3D, node_name: String, position: Vector3, size: Vector3, slope: float, material: StandardMaterial3D) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var box := BoxMesh.new()
+	box.size = size
+	mesh_instance.mesh = box
+	mesh_instance.position = position
+	mesh_instance.rotation.z = slope
+	mesh_instance.material_override = material
+	root.add_child(mesh_instance)
+
+func _build_gable(root: Node3D, left_x: float, right_x: float, eave_y: float, ridge_x: float, ridge_y: float, z: float, front_face: bool, material: StandardMaterial3D) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if front_face:
+		surface.set_uv(Vector2(0.0, 0.0))
+		surface.add_vertex(Vector3(left_x, eave_y, z))
+		surface.set_uv(Vector2(0.5, 1.0))
+		surface.add_vertex(Vector3(ridge_x, ridge_y, z))
+		surface.set_uv(Vector2(1.0, 0.0))
+		surface.add_vertex(Vector3(right_x, eave_y, z))
+	else:
+		surface.set_uv(Vector2(1.0, 0.0))
+		surface.add_vertex(Vector3(right_x, eave_y, z))
+		surface.set_uv(Vector2(0.5, 1.0))
+		surface.add_vertex(Vector3(ridge_x, ridge_y, z))
+		surface.set_uv(Vector2(0.0, 0.0))
+		surface.add_vertex(Vector3(left_x, eave_y, z))
+	surface.generate_normals()
+	var mesh: ArrayMesh = surface.commit()
+	mesh.surface_set_material(0, material)
+	var instance := MeshInstance3D.new()
+	instance.name = "GableFront" if front_face else "GableRear"
+	instance.mesh = mesh
+	root.add_child(instance)
+
+func _build_tile_slope(
+	root: Node3D,
+	node_name: String,
+	material: StandardMaterial3D,
+	eave_x: float,
+	eave_y: float,
+	ridge_x: float,
+	ridge_y: float,
+	roof_front: float,
+	roof_depth: float,
+	pitch_angle: float,
+	left_side: bool,
+	seed: int
+) -> void:
+	var run: float = absf(ridge_x - eave_x)
+	var rise: float = ridge_y - eave_y
+	var slope_length: float = sqrt(run * run + rise * rise)
+	var courses: int = int(ceil(slope_length / TILE_COURSE_STEP))
+	var columns: int = int(ceil(roof_depth / TILE_LENGTH))
+	var tile_mesh := CylinderMesh.new()
+	tile_mesh.top_radius = 0.105
+	tile_mesh.bottom_radius = 0.105
+	tile_mesh.height = TILE_LENGTH
+	tile_mesh.radial_segments = 8
+	tile_mesh.rings = 1
+
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = tile_mesh
+	multi.instance_count = courses * columns
+
+	var slope_rotation: float = pitch_angle if left_side else PI - pitch_angle
+	var tile_basis := Basis(Vector3.BACK, slope_rotation) * Basis(Vector3.RIGHT, PI * 0.5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var index: int = 0
+	for course in courses:
+		var distance: float = minf((float(course) + 0.5) * TILE_COURSE_STEP, slope_length - 0.08)
+		var x: float
+		var y: float = eave_y + (distance / slope_length) * rise + 0.075
+		if left_side:
+			x = eave_x + (distance / slope_length) * run
+		else:
+			x = eave_x - (distance / slope_length) * run
+		var stagger: float = TILE_LENGTH * 0.5 if course % 2 == 1 else 0.0
+		for column in columns:
+			var z: float = roof_front + TILE_LENGTH * 0.5 + float(column) * TILE_LENGTH + stagger
+			var transform := Transform3D(tile_basis, Vector3(x, y, z))
+			multi.set_instance_transform(index, transform)
+			var shade: float = rng.randf_range(0.88, 1.05)
+			multi.set_instance_color(index, Color(shade, shade, shade, 1.0))
+			index += 1
+
+	material.vertex_color_use_as_albedo = true
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.multimesh = multi
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(instance)
+
+func _build_ridge_cap(root: Node3D, material: StandardMaterial3D, x: float, y: float, z: float, length: float) -> void:
+	var ridge_mesh := CylinderMesh.new()
+	ridge_mesh.top_radius = 0.15
+	ridge_mesh.bottom_radius = 0.15
+	ridge_mesh.height = length + 0.08
+	ridge_mesh.radial_segments = 10
+	var ridge := MeshInstance3D.new()
+	ridge.name = "RoofRidgeCap"
+	ridge.mesh = ridge_mesh
+	ridge.rotation.x = PI * 0.5
+	ridge.position = Vector3(x, y, z)
+	ridge.material_override = material
+	root.add_child(ridge)
+
+func _build_eave_fascia(root: Node3D, material: StandardMaterial3D, left_x: float, right_x: float, eave_y: float, front_z: float, back_z: float) -> void:
+	var depth: float = back_z - front_z
+	for x_position: float in [left_x, right_x]:
+		var fascia := MeshInstance3D.new()
+		fascia.name = "RoofFascia"
+		var box := BoxMesh.new()
+		box.size = Vector3(0.12, 0.22, depth)
+		fascia.mesh = box
+		fascia.position = Vector3(x_position, eave_y - 0.02, (front_z + back_z) * 0.5)
+		fascia.material_override = material
+		root.add_child(fascia)
+		var gutter_mesh := CylinderMesh.new()
+		gutter_mesh.top_radius = 0.055
+		gutter_mesh.bottom_radius = 0.055
+		gutter_mesh.height = depth
+		gutter_mesh.radial_segments = 8
+		var gutter := MeshInstance3D.new()
+		gutter.name = "RoofGutter"
+		gutter.mesh = gutter_mesh
+		gutter.rotation.x = PI * 0.5
+		var side_offset: float = -0.07 if x_position < 0.0 else 0.07
+		gutter.position = Vector3(x_position + side_offset, eave_y - 0.13, (front_z + back_z) * 0.5)
+		gutter.material_override = material
+		root.add_child(gutter)

@@ -38,7 +38,7 @@ func build_sobrado(seed: int, building_uuid: String, lot_width: float = 10.0, lo
 func _build_boundary_walls(plan: HousePlan, lot_width: float, lot_depth: float) -> void:
 	var t: float = plan.outer_wall_thickness
 	var front_h: float = plan.front_wall_height
-	var side_h: float = plan.floor_height
+	var side_h: float = 2.20
 	for wall_data in [
 		{"x": 0.0, "z": 0.0, "width": lot_width, "depth": t, "height": front_h, "type": "front_wall"},
 		{"x": 0.0, "z": 0.0, "width": t, "depth": lot_depth, "height": side_h, "type": "side_wall"},
