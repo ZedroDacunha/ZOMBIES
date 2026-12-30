@@ -83,6 +83,16 @@ func _setup_environment() -> void:
 	terrain.material_override = grass
 	add_child(terrain)
 
+	var terrain_body := StaticBody3D.new()
+	terrain_body.name = "ExternalTerrainCollision"
+	var terrain_shape := BoxShape3D.new()
+	terrain_shape.size = Vector3(100.0, 0.1, 100.0)
+	var terrain_collision := CollisionShape3D.new()
+	terrain_collision.shape = terrain_shape
+	terrain_collision.position.y = -0.05
+	terrain_body.add_child(terrain_collision)
+	add_child(terrain_body)
+
 func _setup_systems() -> void:
 	_event_bus = EventBus.new()
 	_command_bus = CommandBus.new()
