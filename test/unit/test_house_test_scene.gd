@@ -164,7 +164,7 @@ func test_hud_view_is_created_with_minimal_controls() -> void:
 func test_hud_snapshot_updates_from_player_state() -> void:
 	scene.player_system.player_state.health = 45.0
 	scene.player_system.player_state.stamina = 30.0
-	scene._physics_process(0.016)
+	scene._physics_process(0.0)
 	assert_almost_eq(scene.hud_system.hud_data.health_percent, 0.45, 0.0001)
 	assert_almost_eq(scene.hud_system.hud_data.stamina_percent, 0.3, 0.0001)
 
