@@ -334,15 +334,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera_rig.toggle()
 		return
 	# Clique esquerdo captura o mouse (mouse-look); clique/Esc libera.
-	if event is InputEventMouseButton and event.button_index == MouseButton.LEFT:
-		if event.pressed:
-			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-		else:
-			Input.set_mouse_mode(Input.MOUSE_MODE_LOCAL)
+	if event is InputEventMouseButton:
+		var btn := event as InputEventMouseButton
+		if btn.button_index == MouseButton.LEFT:
+			if btn.pressed:
+				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+			else:
+				Input.set_mouse_mode(Input.MOUSE_MODE_LOCAL)
 		return
 	# Mouse-look: apenas quando o mouse está capturado.
-	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-		_apply_mouse_motion(event.relative)
+	if event is InputEventMouseMotion:
+		var motion := event as InputEventMouseMotion
+		if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+			_apply_mouse_motion(motion.relative)
 
 ## Variáveis de instância (não exportadas) para barramentos.
 var _event_bus: EventBus
