@@ -601,6 +601,25 @@ por uma, com teste GUT ao final de cada grupo.
   6. Interior determinístico por seed.
   7. Persistência de alterações da casa.
 
+#### Decisões de implementação — Checklist 4 (HUD diegético)
+
+- `HudData` armazena vida e estamina normalizadas entre 0 e 1, além dos estados
+  críticos; `HudSystem` lê `PlayerState` e fornece o snapshot à `HudView`.
+- Os máximos de vida e estamina ficam em `PlayerState`; a HUD protege a normalização
+  contra valores negativos, acima do máximo e máximos inválidos.
+- A estamina já é consumida pelo movimento e recuperada quando o personagem para.
+  Não foi criada corrida por Shift nem alterada a regra atual de movimento.
+- `HudView` é um `CanvasLayer` independente. Barras, mira e instruções ignoram
+  mouse; somente o botão e o painel do inventário recebem interação.
+- `Tab` e `I` acionam `toggle_inventory`. Abrir libera o cursor e bloqueia o
+  olhar por mouse; fechar recaptura o cursor e reativa a câmera. `Esc` fecha
+  primeiro o inventário e, quando fechado, libera o cursor.
+- O mundo não é pausado. A intenção de visibilidade mantém o evento legado
+  `PLAYER/inventory_toggled` e também publica
+  `INVENTORY/inventory_visibility_changed` para integração futura.
+- O painel é apenas placeholder; `src/systems/inventory/` continua sem backend
+  de itens, peso, volume ou recipientes.
+
 ### Fase 2 — Um Quarteirão Real com Streaming
 - **Objetivo:** escalar para um pedaço de cidade real com streaming.
 - **O que entra:** dados OSM/GeoJSON de **Ponta Porã**, conversão para chunks, geração

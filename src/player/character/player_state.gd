@@ -12,16 +12,20 @@
 class_name PlayerState
 extends Resource
 
+## Limites máximos configuráveis dos atributos vitais.
+@export_range(1.0, 1000.0, 1.0) var max_health: float = 100.0
+@export_range(1.0, 1000.0, 1.0) var max_stamina: float = 100.0
+
 ## Posição atual do jogador no mundo (em metros, plano XZ).
 @export var position: Vector2 = Vector2.ZERO
 
 ## Rotação do corpo em radianos (0 = olhando para +X).
 @export var rotation: float = 0.0
 
-## Vida (0.0 = morto, 100.0 = pleno).
+## Vida (0.0 = morto, max_health = pleno).
 @export var health: float = 100.0
 
-## Estamina (0.0 = exausto, 100.0 = pleno).
+## Estamina (0.0 = exausto, max_stamina = pleno).
 @export var stamina: float = 100.0
 
 ## Fome (0.0 = saciado, 100.0 = fome extrema).
@@ -39,26 +43,26 @@ func is_alive() -> bool:
 
 ## Aplica dano à vida. Retorna a vida resultante (não negativa).
 func take_damage(amount: float) -> float:
-	health = maxf(health - amount, 0.0)
+	health = clampf(health - maxf(amount, 0.0), 0.0, maxf(max_health, 0.0))
 	return health
 
 ## Restaura vida. Retorna a vida resultante (não acima do máximo).
 func heal(amount: float) -> float:
-	var max_health: float = 100.0
-	health = minf(health + amount, max_health)
+	health = clampf(health + maxf(amount, 0.0), 0.0, maxf(max_health, 0.0))
 	return health
 
-## Consume estamina. Retorna false se não houver estamina suficiente.
+## Consome estamina. Retorna false se não houver estamina suficiente.
 func consume_stamina(amount: float) -> bool:
-	if stamina < amount:
+	var safe_amount: float = maxf(amount, 0.0)
+	stamina = clampf(stamina, 0.0, maxf(max_stamina, 0.0))
+	if stamina < safe_amount:
 		return false
-	stamina = maxf(stamina - amount, 0.0)
+	stamina = maxf(stamina - safe_amount, 0.0)
 	return true
 
 ## Restaura estamina. Retorna a estamina resultante (não acima do máximo).
 func restore_stamina(amount: float) -> float:
-	var max_stamina: float = 100.0
-	stamina = minf(stamina + amount, max_stamina)
+	stamina = clampf(stamina + maxf(amount, 0.0), 0.0, maxf(max_stamina, 0.0))
 	return stamina
 
 ## Consume fome (ao comer). Retorna o nível de fome resultante.
@@ -80,8 +84,8 @@ func pass_time(hunger_rate: float, thirst_rate: float) -> void:
 func reset() -> void:
 	position = Vector2.ZERO
 	rotation = 0.0
-	health = 100.0
-	stamina = 100.0
+	health = maxf(max_health, 0.0)
+	stamina = maxf(max_stamina, 0.0)
 	hunger = 0.0
 	thirst = 0.0
 	speed = 0.0
