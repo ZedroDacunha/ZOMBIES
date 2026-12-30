@@ -44,6 +44,18 @@ var house_state: HouseState
 ## Posição inicial do jogador (no plano XZ, em metros).
 @export var player_start: Vector2 = Vector2(6.0, 7.0)
 
+## Sensitividade do mouse-look (radianos por pixel de deslocamento).
+const MOUSE_SENSITIVITY: float = 0.0025
+
+## Limite de pitch (radianos): 1ª pessoa (±85°) e 3ª pessoa (±75°).
+const MAX_PITCH_FIRST: float = deg_to_rad(85.0)
+const MAX_PITCH_THIRD: float = deg_to_rad(75.0)
+
+## Orientação da câmera controlada exclusivamente pelo mouse (não pelo WASD).
+## yaw = ângulo de olhar no plano XZ; pitch = inclinação vertical.
+var yaw: float = 0.0
+var pitch: float = 0.0
+
 ## Inicializa a cena: monta ambiente, casa, jogador e câmera.
 func _ready() -> void:
 	_setup_environment()
@@ -126,8 +138,11 @@ func _setup_systems() -> void:
 	# CameraRig
 	camera_rig = CameraRig.new()
 	camera_rig.mode = CameraRig.Mode.THIRD_PERSON
+	# Orientação inicial padrão (yaw=0 → olhando +X); o mouse ajusta a partir daí.
+	yaw = 0.0
+	pitch = 0.0
 	# Inicializa a posição da câmera no alvo do 3ª pessoa (evita lerp do origin no 1º tick).
-	camera_rig.camera_position = camera_rig.compute_camera_position(player_start, 0.0)
+	camera_rig.camera_position = camera_rig.compute_camera_position(player_start, yaw)
 
 	# Armazena para acesso dos métodos
 	_event_bus = event_bus
@@ -194,7 +209,7 @@ func _build_hud() -> void:
 	add_child(canvas)
 
 	var label := Label.new()
-	label.text = "ZOMBIES - WASD mover | C troca câmera"
+	label.text = "ZOMBIES - Clique: mouse-look | WASD mover | C troca câmera"
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	# HouseTestScene é Node3D e não possui size; posiciona o HUD com margem fixa.
@@ -230,12 +245,18 @@ func _map_key(action: String, key: Key) -> void:
 	InputMap.action_add_event(action, ev)
 
 ## Processa input e atualiza jogador + câmera a cada tick.
+##
+## O yaw/pitch da câmera são controlados exclusivamente pelo mouse. O WASD
+## apenas move o jogador na direção relativa ao olhar (yaw). A rotação do
+## corpo visual segue o yaw do mouse, nunca a direção de movimento.
 func _process(delta: float) -> void:
 	if player_system == null or camera_rig == null:
 		return
 	# Atualiza o PlayerSystem primeiro: define _simulation_delta e processa fome/sede.
 	player_system.update(delta)
-	# Movimento: monta direção do input
+	# Orienta o corpo visual para o yaw do mouse (não para a direção de movimento).
+	player_system.player_state.rotation = yaw
+	# Movimento: monta direção do input no espaço do jogador (W = frente -Z, D = direita +X).
 	var dir := Vector2.ZERO
 	if Input.is_action_pressed("move_forward"):
 		dir.y -= 1.0
@@ -248,19 +269,21 @@ func _process(delta: float) -> void:
 	var moving: bool = dir.length() > 0.0
 	if moving:
 		dir = dir.normalized()
+	# Rotaciona a direção do input para o espaço mundial usando o yaw do mouse.
+	var world_dir := _world_move_direction(dir) if moving else Vector2.ZERO
 	# Dispatch do comando a cada tick (mesmo parado, para desacelerar suavemente).
 	var cmd := MoveCommand.new()
-	cmd.direction = dir if moving else Vector2.ZERO
+	cmd.direction = world_dir
 	cmd.intensity = 1.0 if moving else 0.0
 	_command_bus.dispatch("move", cmd)
-	# Atualiza o corpo 3D com a posição e rotação do jogador
+	# Atualiza o corpo 3D com a posição do jogador e rotação alinhada ao yaw.
 	player_body.position.x = player_system.player_state.position.x
 	player_body.position.z = player_system.player_state.position.y
-	player_body.rotation.y = _body_yaw(player_system.player_state.rotation)
-	# Atualiza a câmera via CameraRig
+	player_body.rotation.y = _body_yaw(yaw)
+	# Atualiza a câmera via CameraRig (orientada pelo yaw do mouse).
 	var cam_pos := camera_rig.update_camera(
 		player_system.player_state.position,
-		player_system.player_state.rotation,
+		yaw,
 		delta,
 	)
 	if camera_rig.is_third_person():
@@ -270,22 +293,54 @@ func _process(delta: float) -> void:
 		cam.position.y = camera_rig.third_person_height
 		cam.look_at(Vector3(player_body.position.x, 1.0, player_body.position.z))
 	else:
-		# 1ª pessoa: câmera nos olhos, olhando na direção do corpo (não para os pés).
+		# 1ª pessoa: câmera nos olhos, olhando na direção do olhar (yaw + pitch).
 		cam.position.x = player_body.position.x
 		cam.position.z = player_body.position.z
 		cam.position.y = camera_rig.eye_height
-		var look_dir := Vector3(cos(player_system.player_state.rotation), 0.0, sin(player_system.player_state.rotation))
-		cam.look_at(cam.position + look_dir)
+		cam.look_at(cam.position + _look_direction(yaw, pitch))
 
 ## Converte a rotação de simulação (atan2(dir.y, dir.x)) para o yaw visual
-## do Node3D, alinhando o -Z do corpo à direção de movimento.
+## do Node3D, alinhando o -Z do corpo à direção de olhar.
 func _body_yaw(sim_rotation: float) -> float:
 	return atan2(-cos(sim_rotation), -sin(sim_rotation))
 
+## Direção de olhar 3D a partir de yaw (plano XZ) e pitch (vertical).
+## Para pitch=0, aponta para (cos(yaw), 0, sin(yaw)) no espaço 3D.
+func _look_direction(yaw_angle: float, pitch_angle: float) -> Vector3:
+	var cos_pitch: float = cos(pitch_angle)
+	return Vector3(cos(yaw_angle) * cos_pitch, sin(pitch_angle), sin(yaw_angle) * cos_pitch)
+
+## Rotaciona a direção de movimento do jogador (espaço local) para o
+## espaço mundial usando o yaw do mouse.
+## Frente = (cos(yaw), sin(yaw)); direita = (-sin(yaw), cos(yaw)) em (x, z).
+func _world_move_direction(local_dir: Vector2) -> Vector2:
+	var forward := Vector2(cos(yaw), sin(yaw))
+	var right := Vector2(-sin(yaw), cos(yaw))
+	return local_dir.x * right - local_dir.y * forward
+
+## Aplica o deslocamento do mouse ao yaw/pitch, com clamp do pitch.
+func _apply_mouse_motion(rel: Vector2) -> void:
+	yaw -= rel.x * MOUSE_SENSITIVITY
+	pitch -= rel.y * MOUSE_SENSITIVITY
+	var limit: float = MAX_PITCH_THIRD if camera_rig.is_third_person() else MAX_PITCH_FIRST
+	pitch = clampf(pitch, -limit, limit)
+
 ## Alterna a câmera entre 1ª e 3ª pessoa (acionado pela tecla C).
+## Preserva a orientação (yaw/pitch) — apenas muda o modo.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_camera"):
 		camera_rig.toggle()
+		return
+	# Clique esquerdo captura o mouse (mouse-look); clique/Esc libera.
+	if event is InputEventMouseButton and event.button_index == MouseButton.LEFT:
+		if event.pressed:
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		else:
+			Input.set_mouse_mode(Input.MOUSE_MODE_LOCAL)
+		return
+	# Mouse-look: apenas quando o mouse está capturado.
+	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		_apply_mouse_motion(event.relative)
 
 ## Variáveis de instância (não exportadas) para barramentos.
 var _event_bus: EventBus

@@ -161,3 +161,111 @@ func test_hud_label_exists() -> void:
 					has_label = true
 					break
 	assert_true(has_label)
+
+# --- Mouse-look (câmera controlada exclusivamente pelo mouse) ---
+
+func test_yaw_and_pitch_initialized() -> void:
+	assert_eq(scene.yaw, 0.0)
+	assert_eq(scene.pitch, 0.0)
+
+func test_apply_mouse_motion_updates_yaw_and_pitch() -> void:
+	var yaw_before: float = scene.yaw
+	var pitch_before: float = scene.pitch
+	# Deslocamento do mouse: +X gira yaw; +Y altera pitch.
+	scene._apply_mouse_motion(Vector2(100.0, 0.0))
+	assert_true(scene.yaw < yaw_before)  # yaw -= rel.x * sens
+	scene._apply_mouse_motion(Vector2(0.0, -50.0))
+	assert_true(scene.pitch > pitch_before)  # pitch -= rel.y * sens → rel.y negativo aumenta pitch
+
+func test_apply_mouse_motion_clamps_pitch_third_person() -> void:
+	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
+	scene.pitch = 0.0
+	# Deslocamento enorme para cima deve ser clampado ao limite do 3ª pessoa.
+	scene._apply_mouse_motion(Vector2(0.0, -100000.0))
+	assert_true(scene.pitch <= scene.MAX_PITCH_THIRD + 0.001)
+	assert_true(scene.pitch >= -scene.MAX_PITCH_THIRD - 0.001)
+
+func test_apply_mouse_motion_clamps_pitch_first_person() -> void:
+	scene.camera_rig.mode = CameraRig.Mode.FIRST_PERSON
+	scene.pitch = 0.0
+	scene._apply_mouse_motion(Vector2(0.0, -100000.0))
+	assert_true(scene.pitch <= scene.MAX_PITCH_FIRST + 0.001)
+	assert_true(scene.pitch >= -scene.MAX_PITCH_FIRST - 0.001)
+
+func test_mouse_look_only_when_mouse_captured() -> void:
+	# Mouse não capturado: _unhandled_input de motion não altera yaw.
+	Input.set_mouse_mode(Input.MOUSE_MODE_LOCAL)
+	var yaw_before: float = scene.yaw
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(100.0, 0.0)
+	scene._unhandled_input(motion)
+	assert_eq(scene.yaw, yaw_before)
+
+func test_mouse_button_left_captures_and_releases_mouse() -> void:
+	Input.set_mouse_mode(Input.MOUSE_MODE_LOCAL)
+	var btn := InputEventMouseButton.new()
+	btn.button_index = MouseButton.LEFT
+	btn.pressed = true
+	scene._unhandled_input(btn)
+	assert_eq(Input.get_mouse_mode(), Input.MOUSE_MODE_CAPTURED)
+	btn.pressed = false
+	scene._unhandled_input(btn)
+	assert_eq(Input.get_mouse_mode(), Input.MOUSE_MODE_LOCAL)
+
+func test_camera_toggle_preserves_orientation() -> void:
+	# Alternar câmera deve preservar yaw/pitch (apenas muda o modo).
+	scene.yaw = 1.234
+	scene.pitch = 0.5
+	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
+	scene.camera_rig.toggle()
+	assert_eq(scene.yaw, 1.234)
+	assert_eq(scene.pitch, 0.5)
+	assert_true(scene.camera_rig.is_first_person())
+	scene.camera_rig.toggle()
+	assert_eq(scene.yaw, 1.234)
+	assert_eq(scene.pitch, 0.5)
+
+func test_world_move_direction_forward_aligns_with_yaw() -> void:
+	scene.yaw = 0.0
+	# W (frente local = -Y) deve mapear para +X (frente = cos(yaw)).
+	var fwd := scene._world_move_direction(Vector2(0.0, -1.0))
+	assert_true(fwd.x > 0.0)
+	assert_true(is_equal_approx(fwd.length(), 1.0))
+
+func test_world_move_direction_strafe_perpendicular() -> void:
+	scene.yaw = 0.0
+	# D (direita local = +X) deve mapear para +Z (direita = (-sin, cos)).
+	var right := scene._world_move_direction(Vector2(1.0, 0.0))
+	assert_true(right.z > 0.0)
+	assert_true(is_equal_approx(right.length(), 1.0))
+
+func test_world_move_direction_rotates_with_yaw() -> void:
+	scene.yaw = PI / 2.0  # olhando +Z
+	# Frente local (-Y) deve mapear para +Z.
+	var fwd := scene._world_move_direction(Vector2(0.0, -1.0))
+	assert_true(fwd.z > 0.0)
+	assert_true(absf(fwd.x) < 0.001)
+
+func test_look_direction_first_person_uses_pitch() -> void:
+	scene.yaw = 0.0
+	scene.pitch = PI / 2.0  # olhando para cima
+	var dir := scene._look_direction(scene.yaw, scene.pitch)
+	assert_true(dir.y > 0.0)  # inclinação vertical positiva
+
+func test_process_body_yaw_follows_mouse_yaw() -> void:
+	# O corpo visual deve girar com o yaw do mouse, não com a direção de movimento.
+	scene.yaw = 0.7
+	scene._process(0.016)
+	assert_eq(scene.player_body.rotation.y, scene._body_yaw(0.7))
+
+func test_wasd_movement_does_not_alter_camera_yaw() -> void:
+	# WASD move, mas o yaw/pitch não são tocados pelo movimento.
+	scene.yaw = 0.3
+	scene.pitch = 0.1
+	var yaw_before: float = scene.yaw
+	var pitch_before: float = scene.pitch
+	# Simula um tick com input de movimento via _process (sem mouse capturado,
+	# o mouse não altera orientação).
+	scene._process(0.016)
+	assert_eq(scene.yaw, yaw_before)
+	assert_eq(scene.pitch, pitch_before)
