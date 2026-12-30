@@ -184,7 +184,7 @@ func _build_camera() -> void:
 	cam.position = Vector3(player_start.x, 2.0, player_start.y + 4.0)
 	cam.fov = 70.0
 	add_child(cam)
-	make_current()
+	cam.make_current()
 
 ## Cria o HUD minimalista (Label de status) em CanvasLayer.
 ## Serve como indicador visual de que a cena está rodando, mesmo
@@ -213,15 +213,15 @@ func _setup_input() -> void:
 			InputMap.add_action(action)
 	# Mapeia teclas (se não já mapeadas no project.godot)
 	if not InputMap.action_has_event("move_forward", InputEventKey.new()):
-		_map_key("move_forward", Key.W)
+		_map_key("move_forward", KEY_W)
 	if not InputMap.action_has_event("move_backward", InputEventKey.new()):
-		_map_key("move_backward", Key.S)
+		_map_key("move_backward", KEY_S)
 	if not InputMap.action_has_event("move_left", InputEventKey.new()):
-		_map_key("move_left", Key.A)
+		_map_key("move_left", KEY_A)
 	if not InputMap.action_has_event("move_right", InputEventKey.new()):
-		_map_key("move_right", Key.D)
+		_map_key("move_right", KEY_D)
 	if not InputMap.action_has_event("toggle_camera", InputEventKey.new()):
-		_map_key("toggle_camera", Key.C)
+		_map_key("toggle_camera", KEY_C)
 
 ## Mapeia uma tecla para uma ação no InputMap.
 func _map_key(action: String, key: Key) -> void:
