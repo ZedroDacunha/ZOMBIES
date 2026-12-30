@@ -38,7 +38,7 @@ var inner_wall_thickness: float = 0.15
 var outer_wall_thickness: float = 0.20
 
 ## Altura do muro frontal em metros (para casa térrea com muro alto).
-var front_wall_height: float = 2.40
+var front_wall_height: float = 2.20
 
 ## Lista de muros externos (divisas do lote).
 ## Cada muro: {uuid, x, z, width(X), depth(Z), height, thickness, type}
