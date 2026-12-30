@@ -186,7 +186,9 @@ func test_camera_mouse_orientation_survives_mode_toggle() -> void:
 func test_first_person_hides_local_visual() -> void:
 	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
 	scene._update_camera_mode()
-	assert_false(scene.player_visual.visible)
+	assert_true(scene.player_visual.visible)
+	var head_mesh := scene.player_visual.get_node("Head") as MeshInstance3D
+	assert_eq(head_mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	assert_eq(scene.spring_arm.spring_length, 0.0)
 
 func test_move_command_does_not_rotate_camera_rig() -> void:
