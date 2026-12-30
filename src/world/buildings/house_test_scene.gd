@@ -202,11 +202,10 @@ func _build_hud() -> void:
 
 	_health_bar = _make_hud_bar(canvas, Vector2(18.0, -54.0), Color(0.68, 0.18, 0.16))
 	_stamina_bar = _make_hud_bar(canvas, Vector2(18.0, -32.0), Color(0.75, 0.68, 0.25))
-	_health_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_stamina_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 
 func _make_hud_bar(parent: Node, offset: Vector2, fill_color: Color) -> ProgressBar:
 	var bar := ProgressBar.new()
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	bar.position = offset
 	bar.size = Vector2(190.0, 10.0)
 	bar.min_value = 0.0
@@ -222,20 +221,23 @@ func _make_hud_bar(parent: Node, offset: Vector2, fill_color: Color) -> Progress
 	return bar
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey:
 		var key_event := event as InputEventKey
-		if key_event.keycode == KEY_ESCAPE:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			get_viewport().set_input_as_handled()
+		if key_event.pressed and not key_event.echo:
+			if key_event.keycode == KEY_ESCAPE:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				get_viewport().set_input_as_handled()
+				return
+			if key_event.keycode == KEY_C:
+				camera_rig.toggle()
+				_update_camera_mode()
+				get_viewport().set_input_as_handled()
+				return
+	if event is InputEventMouseButton:
+		var mouse_button := event as InputEventMouseButton
+		if mouse_button.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			return
-		if key_event.keycode == KEY_C:
-			camera_rig.toggle()
-			_update_camera_mode()
-			get_viewport().set_input_as_handled()
-			return
-	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		camera_rig.apply_mouse_motion((event as InputEventMouseMotion).relative)
 		_apply_camera_rotation()
