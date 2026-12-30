@@ -19,6 +19,7 @@ var house_state: HouseState
 @export var player_start: Vector2 = Vector2(3.0, 6.0)
 @export var gravity: float = 9.8
 @export var max_speed: float = 5.0
+@export_flags_3d_physics var anti_peek_collision_mask: int = 1
 
 var _event_bus: EventBus
 var _command_bus: CommandBus
@@ -320,21 +321,45 @@ func _update_camera_mode() -> void:
 		player_visual.set_first_person_hidden(false)
 	_apply_camera_rotation()
 
-## Consulta o AntiPeekSystem com posição do personagem e raycast real do mundo.
-func is_entity_visible(entity_position: Vector3) -> bool:
-	if anti_peek_system == null or player_body == null:
+## Retorna se uma entidade 3D está legitimamente visível para o personagem.
+func is_entity_visible(entity: Node3D) -> bool:
+	if anti_peek_system == null or player_body == null or camera_rig == null:
 		return false
-	var player_xz := Vector2(player_body.global_position.x, player_body.global_position.z)
-	var entity_xz := Vector2(entity_position.x, entity_position.z)
-	var view_direction := camera_rig.get_forward_direction()
-	var view_angle: float = atan2(view_direction.z, view_direction.x)
-	return anti_peek_system.is_visible(player_xz, view_angle, entity_xz)
+	if not is_instance_valid(entity):
+		return false
 
-func _is_visibility_path_clear(origin: Vector2, target: Vector2) -> bool:
-	if not is_inside_tree() or player_body == null:
+	var player_position: Vector3 = player_body.global_position
+	var eye_position: Vector3 = player_position + Vector3(0.0, camera_rig.eye_height, 0.0)
+	var entity_rid := RID()
+	if entity is CollisionObject3D:
+		entity_rid = (entity as CollisionObject3D).get_rid()
+
+	return anti_peek_system.is_visible(
+		player_position,
+		eye_position,
+		camera_rig.get_forward_direction(),
+		entity.global_position,
+		entity_rid
+	)
+
+## Faz raycast físico em 3D, excluindo o corpo do jogador e o próprio alvo.
+func _is_visibility_path_clear(origin: Vector3, target: Vector3, target_rid: RID) -> bool:
+	if not is_inside_tree() or player_body == null or not is_instance_valid(player_body):
+		return false
+	if not origin.is_finite() or not target.is_finite():
+		return false
+	if origin.distance_squared_to(target) < 0.000001:
 		return true
-	var from_position := Vector3(origin.x, camera_rig.eye_height, origin.y)
-	var to_position := Vector3(target.x, 1.0, target.y)
-	var query := PhysicsRayQueryParameters3D.create(from_position, to_position)
-	query.exclude = [player_body.get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+	var excluded: Array[RID] = [player_body.get_rid()]
+	if target_rid.is_valid():
+		excluded.append(target_rid)
+
+	var query := PhysicsRayQueryParameters3D.create(
+		origin,
+		target,
+		anti_peek_collision_mask,
+		excluded
+	)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.is_empty()
