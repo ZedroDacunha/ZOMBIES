@@ -308,7 +308,7 @@ func test_mesh_builder_adds_weathered_architectural_details() -> void:
 	for child: Node in scene.find_children("*", "MeshInstance3D", true, false):
 		if child.name.begins_with("MasonryPier_"):
 			masonry_piers += 1
-	assert_true(masonry_piers >= 8)
+	assert_eq(masonry_piers, 0, "Muros devem permanecer planos, sem pilares salientes")
 	var veranda_columns: int = 0
 	for child: Node in scene.find_children("*", "MeshInstance3D", true, false):
 		if child.name.begins_with("VerandaConcreteColumn_"):
@@ -442,6 +442,12 @@ func test_door_leaf_pivot_is_at_hinge_and_leaf_fits_inside_jambs() -> void:
 	assert_almost_eq(leaf_bounds.position.x, float(pivot.get_meta("hinge_u")), 0.001)
 	assert_true(leaf_bounds.position.x > float(entrance.get("x", 0.0)) - float(entrance.get("width", 0.9)) * 0.5)
 	assert_true(leaf_bounds.end.x < float(entrance.get("x", 0.0)) + float(entrance.get("width", 0.9)) * 0.5)
+	var front_panel := pivot.get_node("DoorPanel_0_0_0") as MeshInstance3D
+	var rear_panel := pivot.get_node("DoorPanel_1_0_0") as MeshInstance3D
+	assert_not_null(front_panel)
+	assert_not_null(rear_panel)
+	assert_true(float(front_panel.get_meta("wall_n_min")) > 0.045 * 0.5)
+	assert_true(float(rear_panel.get_meta("wall_n_max")) < -0.045 * 0.5)
 	assert_true(pivot.set_open(true))
 	assert_true(pivot.target_rotation_y < pivot.closed_rotation_y)
 	pivot._process(1.0)
@@ -621,4 +627,81 @@ func test_finished_floor_mesh_is_level_with_foundation_collision_without_coplana
 	assert_almost_eq(tile_bounds.end.y, 0.14, 0.001)
 	assert_almost_eq(collision_top, 0.14, 0.001)
 	assert_almost_eq(foundation_bounds.end.y, 0.134, 0.001)
+	assert_almost_eq(foundation_bounds.position.y, -0.10, 0.001)
 	assert_true(foundation_bounds.end.y < tile_bounds.end.y)
+
+
+func test_gables_are_flush_with_outer_wall_faces_and_cast_double_sided_shadows() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var front := scene.get_node("GableFront") as MeshInstance3D
+	var rear := scene.get_node("GableRear") as MeshInstance3D
+	assert_not_null(front)
+	assert_not_null(rear)
+	assert_almost_eq(float(front.get_meta("gable_left_x")), 0.2, 0.001)
+	assert_almost_eq(float(front.get_meta("gable_right_x")), plan.lot_width - 0.2, 0.001)
+	assert_almost_eq(float(front.get_meta("gable_plane_z")), 3.2, 0.001)
+	assert_almost_eq(float(rear.get_meta("gable_plane_z")), plan.lot_depth - plan.outer_wall_thickness, 0.001)
+	assert_almost_eq(float(front.get_meta("gable_eave_y")), plan.floor_height, 0.001)
+	assert_eq(front.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	assert_eq(rear.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	assert_eq((front.material_override as StandardMaterial3D).cull_mode, BaseMaterial3D.CULL_DISABLED)
+	assert_eq((rear.material_override as StandardMaterial3D).cull_mode, BaseMaterial3D.CULL_DISABLED)
+
+func test_procedural_pbr_surfaces_use_512_textures_mipmaps_and_anisotropic_filtering() -> void:
+	var material: StandardMaterial3D = HouseSurfaceFactory.create_surface(9182, HouseSurfaceFactory.SurfaceKind.PLASTER)
+	assert_not_null(material.albedo_texture)
+	assert_not_null(material.normal_texture)
+	assert_not_null(material.roughness_texture)
+	assert_eq(material.albedo_texture.get_width(), 512)
+	assert_eq(material.normal_texture.get_width(), 512)
+	assert_eq(material.roughness_texture.get_width(), 512)
+	assert_true(material.albedo_texture.get_image().has_mipmaps())
+	assert_true(material.normal_texture.get_image().has_mipmaps())
+	assert_true(material.roughness_texture.get_image().has_mipmaps())
+	assert_eq(material.texture_filter, BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC)
+
+
+func test_generated_wall_meshes_respect_outer_and_inner_metric_thickness() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var outer_count: int = 0
+	var inner_count: int = 0
+	for candidate: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		if not candidate.name.begins_with("WallSegment_"):
+			continue
+		var wall_type: String = str(candidate.get_meta("wall_type", ""))
+		var n_min: float = float(candidate.get_meta("wall_n_min", 0.0))
+		var n_max: float = float(candidate.get_meta("wall_n_max", 0.0))
+		var actual_thickness: float = n_max - n_min
+		if wall_type in ["facade", "rear", "left", "right"]:
+			outer_count += 1
+			assert_almost_eq(actual_thickness, 0.20, 0.001, "Parede externa fora da espessura de 20 cm")
+		elif wall_type == "partition":
+			inner_count += 1
+			assert_almost_eq(actual_thickness, 0.15, 0.001, "Divisória interna fora da espessura de 15 cm")
+	assert_true(outer_count >= 4)
+	assert_true(inner_count >= 3)
+
+
+func test_boundary_walls_have_flush_coping_without_masonry_piers() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var coping_count: int = 0
+	var pier_count: int = 0
+	for candidate: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		if candidate.name.begins_with("WallCoping"):
+			coping_count += 1
+			var box := (candidate as MeshInstance3D).mesh as BoxMesh
+			assert_not_null(box)
+			assert_almost_eq(box.size.y, 0.06, 0.001)
+		if candidate.name.begins_with("MasonryPier_"):
+			pier_count += 1
+	assert_eq(coping_count, plan.boundary_walls.size())
+	assert_eq(pier_count, 0)

@@ -20,42 +20,16 @@ func build(
 	_build_water_tank_and_laundry(root, plan, concrete_material, wood_material)
 
 func _build_boundary_wall_caps_and_piers(root: Node3D, plan: HousePlan, material: StandardMaterial3D) -> void:
-	var pier_index: int = 0
-	for wall: Dictionary in plan.boundary_walls:
+	# Capeamento contínuo, alinhado à espessura real do muro. Não criar pilares
+	# ou volumes salientes que alterem o plano da alvenaria.
+	for wall_index: int in plan.boundary_walls.size():
+		var wall: Dictionary = plan.boundary_walls[wall_index]
 		var x: float = float(wall.get("x", 0.0))
 		var z: float = float(wall.get("z", 0.0))
 		var width: float = float(wall.get("width", 1.0))
 		var depth: float = float(wall.get("depth", 0.2))
 		var height: float = float(wall.get("height", 2.2))
-		_add_box(root, "WallCoping", Vector3(width + 0.06, 0.06, depth + 0.06), Vector3(x + width * 0.5, height + 0.03, z + depth * 0.5), material)
-		var wall_type: String = str(wall.get("type", ""))
-		var centers: Array[float] = []
-		if wall_type == "front_wall":
-			centers.append(0.14)
-			centers.append(4.34)
-			centers.append(7.66)
-			centers.append(plan.lot_width - 0.14)
-		elif width > depth:
-			centers.append(x + 0.14)
-			centers.append(x + width * 0.33)
-			centers.append(x + width * 0.66)
-			centers.append(x + width - 0.14)
-		else:
-			centers.append(z + 0.14)
-			centers.append(z + depth * 0.33)
-			centers.append(z + depth * 0.66)
-			centers.append(z + depth - 0.14)
-		for center: float in centers:
-			var pillar_position: Vector3
-			var pillar_size: Vector3
-			if width > depth:
-				pillar_position = Vector3(center, height * 0.5, z + depth * 0.5)
-				pillar_size = Vector3(0.28, height, 0.28)
-			else:
-				pillar_position = Vector3(x + width * 0.5, height * 0.5, center)
-				pillar_size = Vector3(0.28, height, 0.28)
-			_add_box(root, "MasonryPier_%02d" % pier_index, pillar_size, pillar_position, material)
-			pier_index += 1
+		_add_box(root, "WallCoping_%02d" % wall_index, Vector3(width, 0.06, depth), Vector3(x + width * 0.5, height + 0.03, z + depth * 0.5), material)
 
 func _build_house_plinths(root: Node3D, plan: HousePlan, material: StandardMaterial3D) -> void:
 	var plinth_index: int = 0

@@ -91,10 +91,10 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 	_add_floor_box_with_separate_collision(
 		root,
 		"HouseFoundation",
-		Vector3(foundation_width, 0.184, foundation_depth),
-		Vector3(foundation_center_x, 0.042, foundation_center_z),
-		Vector3(foundation_width, 0.19, foundation_depth),
-		Vector3(foundation_center_x, 0.045, foundation_center_z),
+		Vector3(foundation_width, 0.234, foundation_depth),
+		Vector3(foundation_center_x, 0.017, foundation_center_z),
+		Vector3(foundation_width, 0.24, foundation_depth),
+		Vector3(foundation_center_x, 0.02, foundation_center_z),
 		concrete_material
 	)
 
@@ -110,10 +110,10 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 			_add_floor_box_with_separate_collision(
 				root,
 				"VerandaFoundation",
-				Vector3(width, 0.184, depth),
-				Vector3(floor_position.x, 0.042, floor_position.z),
-				Vector3(width, 0.19, depth),
-				Vector3(floor_position.x, 0.045, floor_position.z),
+				Vector3(width, 0.234, depth),
+				Vector3(floor_position.x, 0.017, floor_position.z),
+				Vector3(width, 0.24, depth),
+				Vector3(floor_position.x, 0.02, floor_position.z),
 				concrete_material
 			)
 
@@ -400,14 +400,14 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 			HouseWallGeometry.place_box_from_bounds(
 				root, "EntryThresholdBase", wall,
 				u_min - 0.03, u_max + 0.03,
-				-0.05, floor_offset - 0.006,
+				-0.10, floor_offset - 0.006,
 				wall_t * 0.5, wall_t * 0.5 + 0.30,
 				concrete_material, false, false
 			)
 			HouseWallGeometry.add_collision_from_bounds(
 				root, "EntryThresholdCollision", wall,
 				u_min - 0.03, u_max + 0.03,
-				-0.05, floor_offset,
+				-0.10, floor_offset,
 				wall_t * 0.5, wall_t * 0.5 + 0.30
 			)
 
@@ -491,7 +491,8 @@ func _build_door_panels(
 	var panel_width: float = usable_width / float(panel_count_columns)
 	var panel_height: float = usable_height / float(panel_count_rows)
 	for face_index: int in 2:
-		var face_n: float = leaf_depth * 0.5 + 0.003 if face_index == 0 else -leaf_depth * 0.5 - 0.003
+		# Relevo afastado 2 mm da face da folha para evitar superfícies coplanares.
+		var face_n: float = leaf_depth * 0.5 + 0.005 if face_index == 0 else -leaf_depth * 0.5 - 0.005
 		var face_n_min: float = face_n - 0.003
 		var face_n_max: float = face_n + 0.003
 		for row_index: int in panel_count_rows:
