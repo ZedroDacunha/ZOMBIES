@@ -1,93 +1,80 @@
-## AntiPeekSystem — limita a visibilidade de entidades em 3ª pessoa.
+## AntiPeekSystem — impede que a câmera em 3ª pessoa revele entidades fora da visão do personagem.
 ##
-## Problema: em 3ª pessoa, a câmera atrás do corpo pode ver entidades
-## (zumbis, NPCs, veículos) que o personagem não vê — ao virar uma
-## esquina ou atrás de uma parede.
-##
-## Solução:
-## 1. Para cada entidade, verifica se está dentro do ângulo de visão do
-##    personagem (FOV).
-## 2. Se estiver, faz um raycast da posição dos olhos até a entidade.
-## 3. Se o raio for bloqueado por obstáculo, a entidade NÃO é visível.
-## 4. Exceção: entidades muito próximas (< near_distance) são visíveis
-##    mesmo com raio bloqueado, para não parecer teletransporte.
-##
-## O occlusion checker é injetável via Callable — em produção usa
-## raycast do Godot; nos testes usa uma função mock que simula obstáculos.
-##
-## Contrato:
-## - Entradas: posição/rotação do jogador, lista de entidades, occlusion_checker
-## - Saídas: lista de entidades visíveis
-## - Dependências: CameraRig (para saber se está em 3ª pessoa)
+## FOV é calculado no plano XZ; a oclusão é consultada em 3D entre os olhos
+## do jogador e o alvo. A cena injeta o Callable para manter o sistema testável.
 class_name AntiPeekSystem
 extends Resource
 
-## Ângulo total de visão do personagem em radianos (ex: PI = 180°).
-## Entidades fora deste ângulo não são visíveis.
-@export var field_of_view: float = 3.14159
+## Ângulo horizontal total em radianos (PI = 180°).
+@export_range(0.0, TAU, 0.01) var field_of_view: float = PI
 
-## Distância mínima para a exceção anti-teletransporte (metros).
-## Entidades mais próximas que esta distância são sempre visíveis.
-@export var near_distance: float = 2.5
+## Entidades abaixo desta distância são preservadas para evitar pop-in.
+@export_range(0.0, 10.0, 0.1) var near_distance: float = 2.5
 
-## Callable que verifica occlusão. Recebe (origin: Vector2, target: Vector2)
-## e retorna true se o caminho está livre, false se bloqueado.
-## Se null, assume caminho livre (nenhuma oclusão).
+## Recebe (eye_position: Vector3, target_position: Vector3, target_rid: RID).
+## Retorna true somente quando o caminho físico está livre.
 var occlusion_checker: Callable
 
-## True se está em 3ª pessoa (o anti-peek só se aplica em 3ª pessoa).
+## A oclusão anti-peek só é aplicada na terceira pessoa.
 var is_third_person: bool = true
 
-## Retorna true se a entidade está dentro do campo de visão do jogador.
-## player_pos: posição do jogador.
-## player_rot: rotação do corpo em radianos.
-## entity_pos: posição da entidade.
-func is_in_fov(player_pos: Vector2, player_rot: float, entity_pos: Vector2) -> bool:
-	var to_entity: Vector2 = entity_pos - player_pos
-	if to_entity.length() < 0.001:
+## Verifica o FOV horizontal usando a direção real do olhar.
+func is_in_fov(player_position: Vector3, player_forward: Vector3, entity_position: Vector3) -> bool:
+	var to_entity := Vector2(
+		entity_position.x - player_position.x,
+		entity_position.z - player_position.z
+	)
+	if to_entity.length_squared() < 0.000001:
 		return true
-	var entity_angle: float = to_entity.angle()
-	var angle_diff: float = abs(_angle_difference(player_rot, entity_angle))
-	return angle_diff <= field_of_view / 2.0 or is_equal_approx(angle_diff, field_of_view / 2.0)
 
-## Verifica se uma entidade é visível para o jogador.
-## Em 1ª pessoa, todas as entidades dentro do FOV são visíveis
-## (sem restrição de occlusão pela câmera).
-## Em 3ª pessoa, aplica raycast anti-peek.
-## Retorna true se a entidade deve ser renderizada.
-func is_visible(player_pos: Vector2, player_rot: float, entity_pos: Vector2) -> bool:
-	if not is_third_person:
-		return is_in_fov(player_pos, player_rot, entity_pos)
-	if not is_in_fov(player_pos, player_rot, entity_pos):
+	var forward := Vector2(player_forward.x, player_forward.z)
+	if forward.length_squared() < 0.000001:
 		return false
-	# Exceção: entidade muito próxima é sempre visível
-	var dist: float = (entity_pos - player_pos).length()
-	if dist < near_distance:
+
+	var half_fov: float = clampf(field_of_view, 0.0, TAU) * 0.5
+	var minimum_dot: float = cos(half_fov)
+	var direction_dot: float = forward.normalized().dot(to_entity.normalized())
+	return direction_dot >= minimum_dot or is_equal_approx(direction_dot, minimum_dot)
+
+## Retorna se o alvo pode ser revelado ao jogador.
+## O RID do alvo é passado ao raycast para que a própria colisão da entidade
+## não seja interpretada como uma parede à sua frente.
+func is_visible(
+	player_position: Vector3,
+	eye_position: Vector3,
+	player_forward: Vector3,
+	entity_position: Vector3,
+	entity_rid: RID
+) -> bool:
+	if not is_in_fov(player_position, player_forward, entity_position):
+		return false
+
+	if not is_third_person:
 		return true
-	# Verifica occlusão
+
+	if player_position.distance_to(entity_position) < near_distance:
+		return true
+
 	if occlusion_checker.is_valid():
-		var is_clear: bool = occlusion_checker.call(player_pos, entity_pos)
-		return is_clear
+		return bool(occlusion_checker.call(eye_position, entity_position, entity_rid))
+
+	# Sem checker injetado (ex.: teste unitário isolado), não inventa oclusão.
 	return true
 
-## Filtra uma lista de entidades, retornando apenas as visíveis.
-## player_pos: posição do jogador.
-## player_rot: rotação do corpo.
-## entities: array de posições Vector2 das entidades.
-## Retorna array de Vector2 com as entidades visíveis.
-func filter_visible(player_pos: Vector2, player_rot: float, entities: Array) -> Array:
-	var visible: Array = []
-	for entity_pos in entities:
-		if is_visible(player_pos, player_rot, entity_pos):
-			visible.append(entity_pos)
+## Filtra entidades Node3D mantendo apenas as que passam pelo FOV e pela oclusão.
+func filter_visible(
+	player_position: Vector3,
+	eye_position: Vector3,
+	player_forward: Vector3,
+	entities: Array[Node3D]
+) -> Array[Node3D]:
+	var visible: Array[Node3D] = []
+	for entity in entities:
+		if not is_instance_valid(entity):
+			continue
+		var entity_rid := RID()
+		if entity is CollisionObject3D:
+			entity_rid = (entity as CollisionObject3D).get_rid()
+		if is_visible(player_position, eye_position, player_forward, entity.global_position, entity_rid):
+			visible.append(entity)
 	return visible
-
-## Calcula a diferença angular entre dois ângulos, normalizada para [-PI, PI].
-func _angle_difference(a: float, b: float) -> float:
-	var diff: float = b - a
-	# Normaliza para [-PI, PI]
-	while diff > 3.14159:
-		diff -= 6.28318
-	while diff < -3.14159:
-		diff += 6.28318
-	return diff
