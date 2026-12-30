@@ -270,7 +270,9 @@ func _process(delta: float) -> void:
 	if moving:
 		dir = dir.normalized()
 	# Rotaciona a direção do input para o espaço mundial usando o yaw do mouse.
-	var world_dir := _world_move_direction(dir) if moving else Vector2.ZERO
+	var world_dir: Vector2 = Vector2.ZERO
+	if moving:
+		world_dir = _world_move_direction(dir)
 	# Dispatch do comando a cada tick (mesmo parado, para desacelerar suavemente).
 	var cmd := MoveCommand.new()
 	cmd.direction = world_dir
