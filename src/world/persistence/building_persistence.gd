@@ -101,7 +101,7 @@ func save() -> Error:
 		return ERR_INVALID_PARAMETER
 	var state := ChunkState.new()
 	state.chunk_id = chunk_id
-	state.set(building_uuid, modifications)
+	state.set_entity_state(building_uuid, modifications)
 	return chunk_persistence.save_chunk(state)
 
 ## Carrega o estado do edifício do chunk via ChunkPersistence.
@@ -115,7 +115,7 @@ func load() -> bool:
 	var state: ChunkState = chunk_persistence.load_chunk(chunk_id)
 	if not state.has(building_uuid):
 		return false
-	var saved: Dictionary = state.get(building_uuid)
+	var saved: Dictionary = state.get_entity_state(building_uuid)
 	if typeof(saved) != TYPE_DICTIONARY:
 		return false
 	modifications = saved
