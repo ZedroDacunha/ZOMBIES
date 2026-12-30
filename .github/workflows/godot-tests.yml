@@ -6,6 +6,8 @@ on:
 
 jobs:
   test:
+    # Não roda no branch auxiliar de logs de diagnóstico (evitar loop).
+    if: github.ref != 'refs/heads/ci-smoke-logs'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,14 +35,15 @@ jobs:
             exit 1
           fi
 
-      - name: Upload smoke test log
+      - name: Commit smoke test log
         if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: smoke-test-log
-          path: smoke-test.log
-          if-no-files-found: ignore
-          retention-days: 7
+        run: |
+          set -euo pipefail
+          git config user.name "ci"
+          git config user.email "ci@example.com"
+          git add smoke-test.log
+          git commit -m "ci(smoke): log de diagnóstico"
+          git push origin HEAD:refs/heads/ci-smoke-logs
 
       - name: Run GUT tests
         run: |
