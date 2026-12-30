@@ -60,9 +60,12 @@ func _setup_environment() -> void:
 	# Ambiente: céu azul claro
 	var env := Environment.new()
 	var sky := Sky.new()
-	sky.sky_top_color = Color(0.25, 0.5, 0.85)
-	sky.sky_horizon_color = Color(0.7, 0.82, 0.92)
-	sky.sky_sun_color = Color(1, 0.95, 0.8)
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.25, 0.5, 0.85)
+	sky_material.sky_horizon_color = Color(0.7, 0.82, 0.92)
+	sky_material.ground_bottom_color = Color(0.18, 0.22, 0.16)
+	sky_material.ground_horizon_color = Color(0.55, 0.62, 0.48)
+	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 
@@ -94,7 +97,7 @@ func _setup_environment() -> void:
 	var gmat := StandardMaterial3D.new()
 	gmat.albedo_color = Color(0.3, 0.45, 0.25)  # verde gramado
 	gmat.roughness = 0.9
-	ground.material = gmat
+	ground.material_override = gmat
 	add_child(ground)
 
 ## Cria e configura os sistemas (HouseSystem, PlayerSystem, CameraRig).
@@ -161,7 +164,7 @@ func _build_player() -> void:
 	mesh.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.2, 0.5, 0.9)
-	mesh.material = mat
+	mesh.material_override = mat
 	mesh.position.y = 0.85  # centro da caixa
 	player_body.add_child(mesh)
 
