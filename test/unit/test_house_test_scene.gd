@@ -21,7 +21,7 @@ func before_each() -> void:
 func after_each() -> void:
 	if scene != null and is_instance_valid(scene):
 		remove_child(scene)
-		scene.queue_free()
+		scene.free()
 	scene = null
 	# Limpa saves de teste
 	var dir := DirAccess.open("user://test_house_scene")
