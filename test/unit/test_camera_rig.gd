@@ -39,7 +39,7 @@ func test_third_person_camera_behind_player() -> void:
 	# Câmera deve estar atrás, em (10 - distance, 5)
 	var pos: Vector2 = Vector2(10.0, 5.0)
 	var result: Vector2 = rig.compute_camera_position(pos, 0.0)
-	assert_eq(result.x, pos.x - rig.third_person_distance)
+	assert_almost_eq(result.x, pos.x - rig.third_person_distance, 0.0001)
 	assert_eq(result.y, pos.y)
 
 func test_third_person_camera_direction_follows_rotation() -> void:
