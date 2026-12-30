@@ -75,12 +75,7 @@ func _setup_environment() -> void:
 
 	# Iluminação: luz solar direcional
 	var sun := DirectionalLight3D.new()
-	sun.transformation = Transform3D(
-		Vector3(0.4, 0.8, 0.4).normalized(),
-		Vector3.ZERO,
-		Vector3.ZERO,
-		Vector3.ZERO,
-	)
+	sun.rotation = Vector3(deg_to_rad(-45.0), deg_to_rad(30.0), 0.0)
 	sun.light_energy = 1.2
 	add_child(sun)
 
