@@ -42,6 +42,7 @@ func build(plan: HousePlan) -> Node3D:
 	_build_boundary_walls(root, plan)
 	_build_interior_walls(root, plan)
 	_build_roof(root, plan)
+	_build_architectural_features(root, plan)
 	_build_doors(root, plan)
 	_build_windows(root, plan)
 	_build_interactive_elements(root, plan)
@@ -73,9 +74,20 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 
 func _build_boundary_walls(root: Node3D, plan: HousePlan) -> void:
 	for wall in plan.boundary_walls:
-		_add_wall_box(root, float(wall.get("x", 0.0)), float(wall.get("z", 0.0)),
-			float(wall.get("width", 1.0)), float(wall.get("depth", 0.2)),
-			float(wall.get("height", 2.4)), 0.0, wall_material, "BoundaryWall")
+		var x: float = float(wall.get("x", 0.0))
+		var z: float = float(wall.get("z", 0.0))
+		var width: float = float(wall.get("width", 1.0))
+		var depth: float = float(wall.get("depth", 0.2))
+		var height: float = float(wall.get("height", 2.4))
+		if str(wall.get("type", "")) == "front_wall":
+			var gate_width: float = 3.0
+			var gate_start: float = x + width * 0.5 - gate_width * 0.5
+			var gate_end: float = gate_start + gate_width
+			_add_wall_box(root, x, z, gate_start - x, depth, height, 0.0, wall_material, "BoundaryWallLeft")
+			_add_wall_box(root, gate_end, z, x + width - gate_end, depth, height, 0.0, wall_material, "BoundaryWallRight")
+			_add_wall_box(root, gate_start, z, gate_width, depth, height - 2.0, 2.0, wall_material, "GateLintel")
+		else:
+			_add_wall_box(root, x, z, width, depth, height, 0.0, wall_material, "BoundaryWall")
 
 func _build_interior_walls(root: Node3D, plan: HousePlan) -> void:
 	for wall in plan.interior_walls:
@@ -307,3 +319,43 @@ func _build_anchors(root: Node3D, plan: HousePlan) -> void:
 		marker.set_meta("anchor_type", anchor.get("type"))
 		marker.set_meta("anchor_params", anchor.get("params", {}))
 		root.add_child(marker)
+
+func _build_architectural_features(root: Node3D, plan: HousePlan) -> void:
+	if plan.typology != HousePlan.Typology.CASA_TERREA:
+		return
+	# Varanda frontal coberta com pilares, sem sobrepor o terreno.
+	var veranda_roof := MeshInstance3D.new()
+	veranda_roof.name = "VerandaRoof"
+	var roof_box := BoxMesh.new()
+	roof_box.size = Vector3(plan.lot_width - 1.0, 0.12, 2.55)
+	veranda_roof.mesh = roof_box
+	veranda_roof.position = Vector3(plan.lot_width * 0.5, 2.72, 1.65)
+	veranda_roof.material_override = roof_material
+	veranda_roof.rotation.x = deg_to_rad(-2.0)
+	root.add_child(veranda_roof)
+	for x_position in [0.7, plan.lot_width - 0.7]:
+		for z_position in [0.65, 2.65]:
+			_add_box_with_collision(root, Vector3(0.18, 2.65, 0.18),
+				Vector3(x_position, 1.325, z_position), trim_material, "VerandaPillar")
+
+	# Caixa d'água azul sobre a laje e tanque de concreto na lavanderia.
+	var tank := MeshInstance3D.new()
+	tank.name = "BlueWaterTank"
+	var tank_mesh := CylinderMesh.new()
+	tank_mesh.top_radius = 0.62
+	tank_mesh.bottom_radius = 0.62
+	tank_mesh.height = 1.15
+	tank.mesh = tank_mesh
+	var tank_material := _make_material(Color(0.08, 0.27, 0.52), 0.42)
+	tank.material_override = tank_material
+	tank.position = Vector3(plan.lot_width - 2.0, plan.floor_height + 0.72, plan.lot_depth - 1.6)
+	root.add_child(tank)
+
+	var laundry_tank := MeshInstance3D.new()
+	laundry_tank.name = "ConcreteLaundrySink"
+	var sink_box := BoxMesh.new()
+	sink_box.size = Vector3(0.9, 0.82, 0.48)
+	laundry_tank.mesh = sink_box
+	laundry_tank.position = Vector3(plan.lot_width - 1.8, 0.53, plan.lot_depth - 3.0)
+	laundry_tank.material_override = _make_material(Color(0.48, 0.48, 0.44), 0.92)
+	root.add_child(laundry_tank)
