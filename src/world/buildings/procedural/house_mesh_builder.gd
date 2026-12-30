@@ -491,7 +491,8 @@ func _build_door_panels(
 	var panel_width: float = usable_width / float(panel_count_columns)
 	var panel_height: float = usable_height / float(panel_count_rows)
 	for face_index: int in 2:
-		var face_n: float = leaf_depth * 0.5 + 0.003 if face_index == 0 else -leaf_depth * 0.5 - 0.003
+		# Relevo afastado 2 mm da face da folha para evitar superfícies coplanares.
+		var face_n: float = leaf_depth * 0.5 + 0.005 if face_index == 0 else -leaf_depth * 0.5 - 0.005
 		var face_n_min: float = face_n - 0.003
 		var face_n_max: float = face_n + 0.003
 		for row_index: int in panel_count_rows:
