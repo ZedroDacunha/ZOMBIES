@@ -81,17 +81,16 @@ func _setup_environment() -> void:
 	sun.light_energy = 1.2
 	add_child(sun)
 
-	# Luz ambiente para não ficar escuro
-	var ambient := AmbientLight3D.new()
-	ambient.light_energy = 0.4
-	add_child(ambient)
+	# Luz ambiente é configurada no Environment (não existe nó AmbientLight3D).
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.72, 0.74, 0.78)
+	env.ambient_light_energy = 0.55
 
-	# Chão: plano grande visível (garantia de que algo renderiza)
+	# Chão: PlaneMesh já é horizontal no plano XZ por padrão.
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(100.0, 100.0)
 	ground.mesh = plane
-	ground.rotation.x = -PI / 2.0
 	var gmat := StandardMaterial3D.new()
 	gmat.albedo_color = Color(0.3, 0.45, 0.25)  # verde gramado
 	gmat.roughness = 0.9
@@ -196,9 +195,10 @@ func _build_hud() -> void:
 
 	var label := Label.new()
 	label.text = "ZOMBIES - WASD mover | C troca câmera"
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	label.position = Vector2(size.x / 2.0, 20.0)
+	# HouseTestScene é Node3D e não possui size; posiciona o HUD com margem fixa.
+	label.position = Vector2(16.0, 20.0)
 	label.add_theme_font_size_override("font_size", 20)
 	canvas.add_child(label)
 
