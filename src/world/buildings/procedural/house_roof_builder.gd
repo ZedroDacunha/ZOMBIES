@@ -163,12 +163,8 @@ func _build_tile_slope(
 	var slope_length: float = sqrt(run * run + rise * rise)
 	var courses: int = int(ceil(slope_length / TILE_COURSE_STEP))
 	var columns: int = maxi(1, int(ceil((roof_depth - TILE_ROW_STEP * 0.5) / TILE_ROW_STEP)))
-	var tile_mesh := CylinderMesh.new()
-	tile_mesh.top_radius = TILE_RADIUS
-	tile_mesh.bottom_radius = TILE_RADIUS
-	tile_mesh.height = TILE_LENGTH
-	tile_mesh.radial_segments = 8
-	tile_mesh.rings = 1
+	# Telha canal: meia seção cilíndrica aberta por baixo, em vez de um tubo inteiro.
+	var tile_mesh: ArrayMesh = _create_half_round_mesh(TILE_RADIUS, TILE_LENGTH, 12)
 
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -213,18 +209,70 @@ func _tile_surface_basis(pitch_angle: float, left_side: bool) -> Basis:
 	return Basis(Vector3.BACK, slope_rotation) * Basis(Vector3.RIGHT, PI * 0.5)
 
 func _build_ridge_cap(root: Node3D, material: StandardMaterial3D, x: float, y: float, z: float, length: float) -> void:
-	var ridge_mesh := CylinderMesh.new()
-	ridge_mesh.top_radius = 0.15
-	ridge_mesh.bottom_radius = 0.15
-	ridge_mesh.height = length + 0.08
-	ridge_mesh.radial_segments = 10
+	# Cumeeira também usa meia-cana; a base plana encosta no encontro das águas.
+	var ridge_mesh: ArrayMesh = _create_half_round_mesh(0.11, length + 0.08, 16)
 	var ridge := MeshInstance3D.new()
 	ridge.name = "RoofRidgeCap"
 	ridge.mesh = ridge_mesh
 	ridge.rotation.x = PI * 0.5
 	ridge.position = Vector3(x, y, z)
 	ridge.material_override = material
+	ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(ridge)
+
+func _create_half_round_mesh(radius: float, length: float, segments: int) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_length: float = length * 0.5
+	for segment: int in range(segments):
+		var angle_a: float = PI * float(segment) / float(segments)
+		var angle_b: float = PI * float(segment + 1) / float(segments)
+		var x_a: float = cos(angle_a) * radius
+		var z_a: float = -sin(angle_a) * radius
+		var x_b: float = cos(angle_b) * radius
+		var z_b: float = -sin(angle_b) * radius
+		var a_front := Vector3(x_a, -half_length, z_a)
+		var a_back := Vector3(x_a, half_length, z_a)
+		var b_front := Vector3(x_b, -half_length, z_b)
+		var b_back := Vector3(x_b, half_length, z_b)
+		# Superfície curva externa.
+		surface.set_uv(Vector2(float(segment) / segments, 0.0))
+		surface.add_vertex(a_front)
+		surface.set_uv(Vector2(float(segment + 1) / segments, 0.0))
+		surface.add_vertex(b_front)
+		surface.set_uv(Vector2(float(segment) / segments, 1.0))
+		surface.add_vertex(a_back)
+		surface.set_uv(Vector2(float(segment + 1) / segments, 0.0))
+		surface.add_vertex(b_front)
+		surface.set_uv(Vector2(float(segment + 1) / segments, 1.0))
+		surface.add_vertex(b_back)
+		surface.set_uv(Vector2(float(segment) / segments, 1.0))
+		surface.add_vertex(a_back)
+		# Tampas semicirculares nas duas extremidades.
+		var center_front := Vector3(0.0, -half_length, 0.0)
+		var center_back := Vector3(0.0, half_length, 0.0)
+		surface.set_uv(Vector2(0.5, 0.5))
+		surface.add_vertex(center_front)
+		surface.set_uv(Vector2(0.5 + x_b / (2.0 * radius), 0.5 + z_b / (2.0 * radius)))
+		surface.add_vertex(Vector3(x_b, -half_length, z_b))
+		surface.set_uv(Vector2(0.5 + x_a / (2.0 * radius), 0.5 + z_a / (2.0 * radius)))
+		surface.add_vertex(Vector3(x_a, -half_length, z_a))
+		surface.set_uv(Vector2(0.5, 0.5))
+		surface.add_vertex(center_back)
+		surface.set_uv(Vector2(0.5 + x_a / (2.0 * radius), 0.5 + z_a / (2.0 * radius)))
+		surface.add_vertex(Vector3(x_a, half_length, z_a))
+		surface.set_uv(Vector2(0.5 + x_b / (2.0 * radius), 0.5 + z_b / (2.0 * radius)))
+		surface.add_vertex(Vector3(x_b, half_length, z_b))
+	# Face inferior plana que fecha a meia-cana sem criar volume cilíndrico inteiro.
+	var left_front := Vector3(-radius, -half_length, 0.0)
+	var right_front := Vector3(radius, -half_length, 0.0)
+	var left_back := Vector3(-radius, half_length, 0.0)
+	var right_back := Vector3(radius, half_length, 0.0)
+	for point: Vector3 in [left_front, right_front, left_back, right_front, right_back, left_back]:
+		surface.set_uv(Vector2(point.x / (2.0 * radius) + 0.5, point.y / length + 0.5))
+		surface.add_vertex(point)
+	surface.generate_normals()
+	return surface.commit()
 
 func _build_eave_fascia(root: Node3D, material: StandardMaterial3D, left_x: float, right_x: float, eave_y: float, front_z: float, back_z: float) -> void:
 	var depth: float = back_z - front_z
