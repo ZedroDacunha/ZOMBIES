@@ -194,7 +194,7 @@ func test_apply_mouse_motion_clamps_pitch_first_person() -> void:
 
 func test_mouse_look_only_when_mouse_captured() -> void:
 	# Mouse não capturado: _unhandled_input de motion não altera yaw.
-	Input.set_mouse_mode(Input.MOUSE_MODE_LOCAL)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	var yaw_before: float = scene.yaw
 	var motion := InputEventMouseMotion.new()
 	motion.relative = Vector2(100.0, 0.0)
@@ -202,15 +202,15 @@ func test_mouse_look_only_when_mouse_captured() -> void:
 	assert_eq(scene.yaw, yaw_before)
 
 func test_mouse_button_left_captures_and_releases_mouse() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_LOCAL)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	var btn := InputEventMouseButton.new()
-	btn.button_index = MouseButton.LEFT
+	btn.button_index = MouseButton.MOUSE_BUTTON_LEFT
 	btn.pressed = true
 	scene._unhandled_input(btn)
 	assert_eq(Input.get_mouse_mode(), Input.MOUSE_MODE_CAPTURED)
 	btn.pressed = false
 	scene._unhandled_input(btn)
-	assert_eq(Input.get_mouse_mode(), Input.MOUSE_MODE_LOCAL)
+	assert_eq(Input.get_mouse_mode(), Input.MOUSE_MODE_VISIBLE)
 
 func test_camera_toggle_preserves_orientation() -> void:
 	# Alternar câmera deve preservar yaw/pitch (apenas muda o modo).
@@ -236,14 +236,14 @@ func test_world_move_direction_strafe_perpendicular() -> void:
 	scene.yaw = 0.0
 	# D (direita local = +X) deve mapear para +Z (direita = (-sin, cos)).
 	var right := scene._world_move_direction(Vector2(1.0, 0.0))
-	assert_true(right.z > 0.0)
+	assert_true(right.y > 0.0)
 	assert_true(is_equal_approx(right.length(), 1.0))
 
 func test_world_move_direction_rotates_with_yaw() -> void:
 	scene.yaw = PI / 2.0  # olhando +Z
 	# Frente local (-Y) deve mapear para +Z.
 	var fwd := scene._world_move_direction(Vector2(0.0, -1.0))
-	assert_true(fwd.z > 0.0)
+	assert_true(fwd.y > 0.0)
 	assert_true(absf(fwd.x) < 0.001)
 
 func test_look_direction_first_person_uses_pitch() -> void:
