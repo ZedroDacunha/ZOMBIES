@@ -41,7 +41,7 @@ jobs:
             -ginclude_subdirs \
             -gexit \
             -glog=3 2>&1 | tee "$LOG"
-          if grep -Eiq 'Nothing was run|No test scripts found' "$LOG"; then
-            echo "GUT não encontrou testes; falhando para evitar falso positivo."
+          if grep -Eiq 'SCRIPT ERROR|Parse Error|Nothing was run|No test scripts found' "$LOG"; then
+            echo "GUT encontrou erro de script ou não executou testes; falhando para evitar falso positivo."
             exit 1
           fi
