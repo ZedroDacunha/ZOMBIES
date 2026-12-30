@@ -225,7 +225,9 @@ func test_mesh_builder_does_not_mutate_plan() -> void:
 	var plan: HousePlan = _build_terrea()
 	var rooms_before: int = plan.room_count()
 	var mesh_builder := HouseMeshBuilder.new()
-	mesh_builder.build(plan)
+	var scene: Node3D = mesh_builder.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
 	assert_eq(plan.room_count(), rooms_before)  # plano não alterado
 
 func test_plan_generates_structural_interior_walls() -> void:
@@ -278,3 +280,4 @@ func test_procedural_door_has_independent_lock_and_open_state() -> void:
 	assert_true(door.is_open)
 	assert_true(door.toggle())
 	assert_false(door.is_open)
+	door.free()
