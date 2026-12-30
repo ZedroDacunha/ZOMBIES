@@ -13,7 +13,7 @@ enum SurfaceKind {
 	CERAMIC,
 }
 
-const TEXTURE_SIZE: int = 128
+const TEXTURE_SIZE: int = 512
 
 static var _material_cache: Dictionary = {}
 
@@ -89,9 +89,14 @@ static func create_surface(seed: int, kind: int) -> StandardMaterial3D:
 					color = color * (0.88 + detail * 0.22)
 					roughness_value = 0.98
 				SurfaceKind.CERAMIC:
-					var grout: float = 1.0 - smoothstep(0.02, 0.08, absf(fposmod(float(x) / 32.0, 1.0) - 0.5))
+					# Rejunte em grade nos dois eixos, sem faixas unidimensionais.
+					var tile_u: float = absf(fposmod(float(x) / 64.0, 1.0) - 0.5)
+					var tile_v: float = absf(fposmod(float(y) / 64.0, 1.0) - 0.5)
+					var grout_u: float = 1.0 - smoothstep(0.455, 0.485, tile_u)
+					var grout_v: float = 1.0 - smoothstep(0.455, 0.485, tile_v)
+					var grout: float = maxf(grout_u, grout_v)
 					color = color * (0.91 + detail * 0.13)
-					color = color.lerp(Color(0.31, 0.27, 0.23, 1.0), grout * 0.13)
+					color = color.lerp(Color(0.31, 0.27, 0.23, 1.0), grout * 0.16)
 					roughness_value = 0.67 + low * 0.12
 
 			albedo_image.set_pixel(x, y, Color(color.r, color.g, color.b, 1.0))
@@ -115,12 +120,13 @@ static func create_surface(seed: int, kind: int) -> StandardMaterial3D:
 
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color.WHITE
-	material.albedo_texture = ImageTexture.create_from_image(albedo_image)
+	material.albedo_texture = _create_mipmapped_texture(albedo_image)
 	material.roughness = 0.88
-	material.roughness_texture = ImageTexture.create_from_image(roughness_image)
+	material.roughness_texture = _create_mipmapped_texture(roughness_image)
 	material.normal_enabled = true
-	material.normal_texture = ImageTexture.create_from_image(normal_image)
+	material.normal_texture = _create_mipmapped_texture(normal_image)
 	material.normal_scale = 0.28
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if kind == SurfaceKind.METAL:
 		material.metallic = 0.68
 		material.roughness = 0.62
@@ -130,6 +136,12 @@ static func create_surface(seed: int, kind: int) -> StandardMaterial3D:
 		material.roughness = 0.72
 	_material_cache[cache_key] = material
 	return material
+
+static func _create_mipmapped_texture(image: Image) -> ImageTexture:
+	var mip_error: Error = image.generate_mipmaps()
+	if mip_error != OK:
+		push_warning("HouseSurfaceFactory: falha ao gerar mipmaps (%s)" % error_string(mip_error))
+	return ImageTexture.create_from_image(image)
 
 static func _base_color(kind: int) -> Color:
 	match kind:
