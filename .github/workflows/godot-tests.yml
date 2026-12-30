@@ -33,9 +33,15 @@ jobs:
 
       - name: Run GUT tests
         run: |
-          set -o pipefail
+          set -euo pipefail
+          LOG="$(mktemp)"
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
             -s res://addons/gut/gut_cmdln.gd \
             -gdir=res://test \
+            -ginclude_subdirs \
             -gexit \
-            -glog=3 2>&1
+            -glog=3 2>&1 | tee "$LOG"
+          if grep -Eiq 'Nothing was run|No test scripts found' "$LOG"; then
+            echo "GUT não encontrou testes; falhando para evitar falso positivo."
+            exit 1
+          fi
