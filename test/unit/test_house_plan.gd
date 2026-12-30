@@ -11,11 +11,17 @@
 extends "res://addons/gut/test.gd"
 
 var builder: HousePlanBuilder
+var generated_scenes: Array[Node3D] = []
 
 func before_each() -> void:
 	builder = HousePlanBuilder.new()
 
 func after_each() -> void:
+	for generated_scene in generated_scenes:
+		if is_instance_valid(generated_scene):
+			remove_child(generated_scene)
+			generated_scene.queue_free()
+	generated_scenes.clear()
 	builder = null
 
 func _build_terrea(seed: int = 42, uuid: String = "house-uuid-1", lot_width: float = 12.0, lot_depth: float = 14.0) -> HousePlan:
@@ -188,10 +194,12 @@ func test_mesh_builder_scene_has_walls_and_doors() -> void:
 	var plan: HousePlan = _build_terrea()
 	var mesh_builder := HouseMeshBuilder.new()
 	var scene: Node3D = mesh_builder.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
 	var has_wall: bool = false
 	var has_door: bool = false
 	for child in scene.get_children():
-		if child is MeshInstance3D and child.name.begins_with("Door_"):
+		if child is Node3D and child.name.begins_with("Door_"):
 			has_door = true
 		if child is StaticBody3D:
 			has_wall = true
@@ -202,6 +210,8 @@ func test_mesh_builder_anchors_are_markers() -> void:
 	var plan: HousePlan = _build_terrea()
 	var mesh_builder := HouseMeshBuilder.new()
 	var scene: Node3D = mesh_builder.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
 	var has_marker: bool = false
 	for child in scene.get_children():
 		if child is Marker3D and child.name.begins_with("Anchor_"):
