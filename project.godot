@@ -23,3 +23,4 @@ enabled=PackedStringArray("res://addons/gut/plugin.cfg")
 
 environment/defaults/default_environment="res://default_env.tres"
 vram_compression/import_etc=true
+renderer/rendering_method="gl_compatibility"
