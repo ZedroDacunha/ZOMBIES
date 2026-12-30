@@ -97,3 +97,15 @@ func test_filter_visible_returns_only_valid_visible_entities() -> void:
 	)
 	assert_eq(visible.size(), 1)
 	assert_eq(visible[0], clear_target)
+
+func test_filter_visible_skips_entities_not_in_scene_tree() -> void:
+	var detached_target := Node3D.new()
+	generated_entities.append(detached_target)
+	var entities: Array[Node3D] = [detached_target]
+	var visible := anti_peek.filter_visible(
+		_player_position(),
+		Vector3(0.0, 1.68, 0.0),
+		_forward(),
+		entities
+	)
+	assert_true(visible.is_empty())
