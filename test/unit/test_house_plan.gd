@@ -18,12 +18,12 @@ func before_each() -> void:
 func after_each() -> void:
 	builder = null
 
-func _build_terrea(seed: int = 42, uuid: String = "house-uuid-1") -> HousePlan:
-	return builder.build_casa_terrea(seed, uuid, 12.0, 14.0)
+func _build_terrea(seed: int = 42, uuid: String = "house-uuid-1", lot_width: float = 12.0, lot_depth: float = 14.0) -> HousePlan:
+	return builder.build_casa_terrea(seed, uuid, lot_width, lot_depth)
 
 func test_build_casa_terrea_returns_house_plan() -> void:
 	var plan: HousePlan = _build_terrea()
-	assert_is_inst(plan, HousePlan)
+	assert_true(plan is HousePlan)
 	assert_false(plan.is_empty())
 
 func test_plan_sets_typology_and_seed() -> void:
@@ -166,8 +166,8 @@ func test_sobrado_has_garage_and_sacada() -> void:
 
 func test_get_room_by_name() -> void:
 	var plan: HousePlan = _build_terrea()
-	var sala := plan.get_room_by_name("sala")
-	assert_is_inst(sala, Dictionary)
+	var sala: Variant = plan.get_room_by_name("sala")
+	assert_true(typeof(sala) == TYPE_DICTIONARY)
 	assert_eq(sala.get("name"), "sala")
 
 func test_reset_clears_plan() -> void:
@@ -181,7 +181,7 @@ func test_mesh_builder_builds_node3d() -> void:
 	var plan: HousePlan = _build_terrea()
 	var mesh_builder := HouseMeshBuilder.new()
 	var scene: Node3D = mesh_builder.build(plan)
-	assert_is_inst(scene, Node3D)
+	assert_true(scene is Node3D)
 	assert_false(scene.get_children().is_empty())
 
 func test_mesh_builder_scene_has_walls_and_doors() -> void:
