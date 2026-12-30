@@ -252,10 +252,12 @@ func test_look_direction_first_person_uses_pitch() -> void:
 	var dir := scene._look_direction(scene.yaw, scene.pitch)
 	assert_true(dir.y > 0.0)  # inclinação vertical positiva
 
-func test_process_body_yaw_follows_mouse_yaw() -> void:
-	# O corpo visual deve girar com o yaw do mouse, não com a direção de movimento.
+func test_process_body_yaw_converges_to_mouse_yaw_when_idle() -> void:
+	# O corpo visual deve girar suavemente para o yaw do mouse quando parado.
+	# Com delta suficiente para convergir (t=1), o corpo atinge o yaw do mouse.
 	scene.yaw = 0.7
-	scene._process(0.016)
+	scene._process(1.0)
+	assert_true(is_equal_approx(scene._body_rotation, 0.7))
 	assert_true(is_equal_approx(scene.player_body.rotation.y, scene._body_yaw(0.7)))
 
 func test_wasd_movement_does_not_alter_camera_yaw() -> void:
@@ -269,3 +271,44 @@ func test_wasd_movement_does_not_alter_camera_yaw() -> void:
 	scene._process(0.016)
 	assert_eq(scene.yaw, yaw_before)
 	assert_eq(scene.pitch, pitch_before)
+
+func test_lerp_angle_interpolates_shortest_path() -> void:
+	# _lerp_angle deve seguir o menor caminho entre dois ângulos.
+	# De 0 a PI: t=0.5 → PI/2 (curto), não 3*PI/2.
+	var result := scene._lerp_angle(0.0, PI, 0.5)
+	assert_true(is_equal_approx(result, PI / 2.0))
+
+func test_lerp_angle_identity_at_bounds() -> void:
+	# t=0 → from; t=1 → to.
+	assert_true(is_equal_approx(scene._lerp_angle(0.3, 1.2, 0.0), 0.3))
+	assert_true(is_equal_approx(scene._lerp_angle(0.3, 1.2, 1.0), 1.2))
+
+func test_body_rotation_initialized_to_zero() -> void:
+	# O corpo começa com rotação 0, igual ao yaw inicial do mouse.
+	assert_eq(scene._body_rotation, 0.0)
+
+func test_body_rotation_follows_movement_direction() -> void:
+	# Com movimento, o corpo deve virar suavemente para a direção do movimento.
+	# world_dir +Z (yaw de movimento PI/2) com yaw do mouse 0: o corpo vira
+	# para PI/2, enquanto o yaw da câmera permanece 0.
+	scene.yaw = 0.0
+	scene._body_rotation = 0.0
+	scene._update_body_rotation(true, Vector2(0.0, 1.0), 1.0)
+	assert_true(is_equal_approx(scene._body_rotation, PI / 2.0))
+	assert_eq(scene.yaw, 0.0)
+
+func test_body_rotation_returns_to_mouse_yaw_when_idle() -> void:
+	# Sem movimento, o corpo volta a girar para o yaw do mouse.
+	scene.yaw = 0.0
+	scene._body_rotation = 1.0
+	scene._update_body_rotation(false, Vector2.ZERO, 1.0)
+	assert_true(is_equal_approx(scene._body_rotation, 0.0))
+
+func test_update_body_rotation_converges_over_ticks() -> void:
+	# A convergência é suave: após poucos ticks o corpo se aproxima da direção.
+	scene.yaw = 0.0
+	scene._body_rotation = 0.0
+	var target: float = PI / 2.0
+	for i in 30:
+		scene._update_body_rotation(true, Vector2(0.0, 1.0), 0.016)
+	assert_true(absf(scene._body_rotation - target) < 0.05)
