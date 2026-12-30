@@ -106,7 +106,7 @@ func is_empty() -> bool:
 	return rooms.is_empty()
 
 ## Obtém um cômodo pelo nome. Retorna null se ausente.
-func get_room_by_name(name: String) -> Dictionary:
+func get_room_by_name(name: String) -> Variant:
 	for room in rooms:
 		if room.get("name") == name:
 			return room
