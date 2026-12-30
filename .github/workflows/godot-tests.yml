@@ -66,4 +66,4 @@ jobs:
           git config user.name "CI Diag"
           git add ci-gut-diag.log
           git commit -m "ci: diagnostic gut log" || true
-          git push || true
+          git push origin HEAD:"${GITHUB_REF#refs/heads/}" || true
