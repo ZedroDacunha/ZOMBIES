@@ -67,18 +67,18 @@ func restore_stamina(amount: float) -> float:
 
 ## Consume fome (ao comer). Retorna o nível de fome resultante.
 func consume_hunger(amount: float) -> float:
-	hunger = maxf(hunger - amount, 0.0)
+	hunger = clampf(hunger - maxf(amount, 0.0), 0.0, 100.0)
 	return hunger
 
 ## Consume sede (ao beber). Retorna o nível de sede resultante.
 func consume_thirst(amount: float) -> float:
-	thirst = maxf(thirst - amount, 0.0)
+	thirst = clampf(thirst - maxf(amount, 0.0), 0.0, 100.0)
 	return thirst
 
 ## Aumenta fome e sede (passa o tempo sem comer/beber).
 func pass_time(hunger_rate: float, thirst_rate: float) -> void:
-	hunger = minf(hunger + hunger_rate, 100.0)
-	thirst = minf(thirst + thirst_rate, 100.0)
+	hunger = clampf(hunger + maxf(hunger_rate, 0.0), 0.0, 100.0)
+	thirst = clampf(thirst + maxf(thirst_rate, 0.0), 0.0, 100.0)
 
 ## Reseta o estado para valores iniciais (usado em novo jogo/save).
 func reset() -> void:
