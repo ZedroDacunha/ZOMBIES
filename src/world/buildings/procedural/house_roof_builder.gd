@@ -56,8 +56,11 @@ func build(
 	_build_sloped_underlay(root, "RoofUnderlayLeft", left_center, Vector3(slope_length + ridge_overlap, 0.08, roof_depth), pitch_angle, underlay_material)
 	_build_sloped_underlay(root, "RoofUnderlayRight", right_center, Vector3(slope_length + ridge_overlap, 0.08, roof_depth), -pitch_angle, underlay_material)
 	_build_ridge_closure(root, center_x, ridge_y - 0.045, center_z, roof_depth, underlay_material)
-	_build_gable(root, left_eave_x, right_eave_x, eave_y, center_x, ridge_y, house_front - 0.012, true, wall_material)
-	_build_gable(root, left_eave_x, right_eave_x, eave_y, center_x, ridge_y, house_back + 0.012, false, wall_material)
+	# O frontão fecha somente o vão entre as faces externas das paredes; o beiral continua independente.
+	var wall_left_x: float = 0.2
+	var wall_right_x: float = plan.lot_width - 0.2
+	_build_gable(root, wall_left_x, wall_right_x, eave_y, center_x, ridge_y, house_front, true, wall_material)
+	_build_gable(root, wall_left_x, wall_right_x, eave_y, center_x, ridge_y, house_back, false, wall_material)
 	_build_tile_slope(root, "RoofTilesLeft", tile_material, left_eave_x, eave_y, center_x, ridge_y, roof_front, roof_depth, pitch_angle, true, plan.seed)
 	_build_tile_slope(root, "RoofTilesRight", tile_material, right_eave_x, eave_y, center_x, ridge_y, roof_front, roof_depth, pitch_angle, false, plan.seed + 1)
 	_build_ridge_cap(root, tile_material, center_x, ridge_y + 0.10, center_z, roof_depth)
@@ -131,6 +134,14 @@ func _build_gable(root: Node3D, left_x: float, right_x: float, eave_y: float, ri
 	var instance := MeshInstance3D.new()
 	instance.name = "GableFront" if front_face else "GableRear"
 	instance.mesh = mesh
+	instance.material_override = material.duplicate() as StandardMaterial3D
+	(instance.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	instance.set_meta("gable_left_x", left_x)
+	instance.set_meta("gable_right_x", right_x)
+	instance.set_meta("gable_eave_y", eave_y)
+	instance.set_meta("gable_ridge_y", ridge_y)
+	instance.set_meta("gable_plane_z", z)
 	root.add_child(instance)
 
 func _build_tile_slope(
