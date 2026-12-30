@@ -310,10 +310,11 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		var frame_width: float = 0.045
 		var leaf_top_clearance: float = 0.004
 		var leaf_base_clearance: float = 0.004
+		var leaf_side_clearance: float = 0.004
 		var leaf_height: float = height - frame_width - leaf_top_clearance - leaf_base_clearance
-		var leaf_width: float = width - 2.0 * (frame_width + 0.004)
+		var leaf_width: float = width - 2.0 * (frame_width + leaf_side_clearance)
 		var u_sign: float = HouseWallGeometry.local_u_sign(wall)
-		var hinge_u: float = u_min + frame_width + leaf_gap if u_sign > 0.0 else u_max - frame_width - leaf_gap
+		var hinge_u: float = u_min + frame_width + leaf_side_clearance if u_sign > 0.0 else u_max - frame_width - leaf_side_clearance
 		var far_u: float = hinge_u + u_sign * leaf_width
 		var leaf_u_min: float = minf(hinge_u, far_u)
 		var leaf_u_max: float = maxf(hinge_u, far_u)
