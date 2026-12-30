@@ -28,18 +28,12 @@ func apply_mouse_motion(relative: Vector2) -> void:
 	pitch = clampf(pitch, -limit_radians, limit_radians)
 
 func set_mode(new_mode: Mode) -> void:
-	if mode != new_mode:
-		mode = new_mode
-		_clamp_pitch()
+	# A troca de perspectiva não altera a orientação atual.
+	mode = new_mode
 
 func toggle() -> Mode:
 	set_mode(Mode.FIRST_PERSON if mode == Mode.THIRD_PERSON else Mode.THIRD_PERSON)
 	return mode
-
-func _clamp_pitch() -> void:
-	var limit_degrees: float = first_person_pitch_limit if is_first_person() else third_person_pitch_limit
-	var limit_radians: float = deg_to_rad(limit_degrees)
-	pitch = clampf(pitch, -limit_radians, limit_radians)
 
 func get_forward_direction() -> Vector3:
 	return Vector3(-sin(yaw), 0.0, -cos(yaw)).normalized()
