@@ -25,30 +25,36 @@ func after_each() -> void:
 	# Limpa saves de teste
 	var dir := DirAccess.open("user://test_house_scene")
 	if dir != null:
-		dir.remove_tree("user://test_house_scene")
+		dir.list_dir_begin()
+		var file_name: String = dir.get_next()
+		while file_name != "":
+			if not dir.current_is_dir():
+				dir.remove(file_name)
+			file_name = dir.get_next()
+		dir.list_dir_end()
 
 func test_scene_is_node3d() -> void:
-	assert_is_inst(scene, Node3D)
+	assert_true(scene is Node3D)
 
 func test_house_system_created() -> void:
-	assert_is_inst(scene.house_system, HouseSystem)
+	assert_true(scene.house_system is HouseSystem)
 
 func test_player_system_created() -> void:
-	assert_is_inst(scene.player_system, PlayerSystem)
+	assert_true(scene.player_system is PlayerSystem)
 
 func test_camera_rig_created() -> void:
-	assert_is_inst(scene.camera_rig, CameraRig)
+	assert_true(scene.camera_rig is CameraRig)
 
 func test_house_node_built() -> void:
-	assert_is_inst(scene.house_node, Node3D)
+	assert_true(scene.house_node is Node3D)
 	assert_false(scene.house_node.get_children().is_empty())
 
 func test_house_state_generated() -> void:
-	assert_is_inst(scene.house_state, HouseState)
+	assert_true(scene.house_state is HouseState)
 	assert_true(scene.house_state.is_plan_generated())
 
 func test_player_body_created() -> void:
-	assert_is_inst(scene.player_body, CharacterBody3D)
+	assert_true(scene.player_body is CharacterBody3D)
 
 func test_player_body_has_collision() -> void:
 	var has_collision: bool = false
@@ -64,7 +70,7 @@ func test_player_body_positioned_at_start() -> void:
 	assert_eq(scene.player_body.position.z, 7.0)
 
 func test_camera_created_and_current() -> void:
-	assert_is_inst(scene.cam, Camera3D)
+	assert_true(scene.cam is Camera3D)
 	# A câmera é a atual da cena
 	assert_true(scene.cam.is_current())
 
@@ -136,7 +142,7 @@ func test_environment_is_set_up() -> void:
 	for child in scene.get_children():
 		if child is WorldEnvironment:
 			has_env = true
-		if child is DirectionalLight3D or child is AmbientLight3D:
+		if child is DirectionalLight3D:
 			has_light = true
 		if child is MeshInstance3D and child.mesh is PlaneMesh:
 			has_ground = true
