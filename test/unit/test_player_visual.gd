@@ -14,6 +14,11 @@ func test_visual_builds_survivor_equipment_and_face_details() -> void:
 		"BackpackTopFlap",
 		"BackpackSidePocketLeft",
 		"BackpackSidePocketRight",
+		"BackpackRearStrapLeft",
+		"BackpackRearStrapRight",
+		"BackpackCompressionBand",
+		"BackpackRearBuckle",
+		"BackpackBedroll",
 		"BeltBuckle",
 	]:
 		assert_not_null(visual.get_node_or_null(node_name), "Parte visual ausente: %s" % node_name)
