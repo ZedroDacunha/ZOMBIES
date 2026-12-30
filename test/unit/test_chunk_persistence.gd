@@ -95,3 +95,11 @@ func test_overwrite_existing_chunk() -> void:
 	persistence.save_chunk(state)
 	var loaded := persistence.load_chunk("chunk_ow")
 	assert_eq(loaded.get_entity_state("k"), 2)
+
+func test_rejects_chunk_ids_that_are_paths() -> void:
+	for invalid_id: String in ["../escape", "..", "/tmp/escape", "chunk\\escape", "C:escape"]:
+		var state := ChunkState.new()
+		state.chunk_id = invalid_id
+		assert_eq(persistence.save_chunk(state), ERR_INVALID_PARAMETER)
+		assert_false(persistence.delete_chunk(invalid_id))
+		assert_eq(persistence.load_chunk(invalid_id).chunk_id, "")
