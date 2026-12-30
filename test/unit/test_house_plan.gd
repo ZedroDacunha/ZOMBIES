@@ -446,9 +446,13 @@ func test_door_leaf_pivot_is_at_hinge_and_leaf_fits_inside_jambs() -> void:
 	assert_true(pivot.target_rotation_y < pivot.closed_rotation_y)
 	pivot._process(1.0)
 	assert_almost_eq(pivot.rotation.y, pivot.target_rotation_y, 0.001)
+	assert_true(collision.top_level)
+	assert_almost_eq(collision.global_transform.origin, pivot.global_transform.origin, 0.001)
+	assert_almost_eq(collision.global_transform.basis.z, pivot.global_transform.basis.z, 0.001)
 	assert_true(pivot.set_open(false))
 	pivot._process(1.0)
 	assert_almost_eq(pivot.rotation.y, pivot.closed_rotation_y, 0.001)
+	assert_almost_eq(collision.global_transform.basis.z, pivot.global_transform.basis.z, 0.001)
 
 func test_house_plinth_is_split_at_every_exterior_door_opening() -> void:
 	var plan: HousePlan = _build_terrea()
