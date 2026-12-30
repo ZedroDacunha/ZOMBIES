@@ -35,11 +35,11 @@ jobs:
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path .
 
       - name: Install export templates
-        continue-on-error: true
         run: |
           TEMPLATES_DIR="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          set -euo pipefail
           mkdir -p "$TEMPLATES_DIR"
-          curl -L -o templates.tpz \
+          curl -fL -o templates.tpz \
             "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz" 2>&1 | tee /tmp/install.log
           echo "=== Conteúdo do .tpz (entradas web) ===" >> /tmp/install.log
           unzip -l templates.tpz | grep -i web >> /tmp/install.log 2>&1
@@ -51,15 +51,19 @@ jobs:
           echo "=== Pasta de templates após extração ===" >> /tmp/install.log
           ls -la "$TEMPLATES_DIR" >> /tmp/install.log 2>&1
           find "$TEMPLATES_DIR" -name "web_nothreads*" >> /tmp/install.log 2>&1
+          test -n "$(find "$TEMPLATES_DIR" -maxdepth 1 -name 'web_nothreads*.zip' -print -quit)"
 
       - name: Export Web
-        continue-on-error: true
         run: |
-          set -o pipefail
+          set -euo pipefail
           mkdir -p web
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
             --export-release "Web" web/index.html 2>&1 | tee /tmp/export.log
-          # Não falha o job aqui — o passo seguinte verifica o resultado
+          # Confirma que todos os arquivos essenciais do runtime foram gerados.
+          test -s web/index.html
+          test -s web/index.js
+          test -s web/index.wasm
+          test -s web/index.pck
 
       - name: Report export status
         env:
