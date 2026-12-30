@@ -102,7 +102,7 @@ func _build_plan(descriptor: HouseDescriptor) -> HousePlan:
 	var seed: int = descriptor.seed
 	if seed == 0:
 		seed = descriptor.building_id.hash()
-	if descriptor.typology == InteriorGenerator.Typology.SOBRADINHO_2_ANDARES or descriptor.typology == HousePlan.Typology.SOBRADINHO_2_ANDARES:
+	if descriptor.typology == InteriorGenerator.Typology.SOBRADINHO or descriptor.typology == HousePlan.Typology.SOBRADO_2_ANDARES:
 		return plan_builder.build_sobrado(seed, descriptor.building_uuid, descriptor.lot_width, descriptor.lot_depth)
 	return plan_builder.build_casa_terrea(seed, descriptor.building_uuid, descriptor.lot_width, descriptor.lot_depth)
 
