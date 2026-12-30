@@ -5,133 +5,6 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [1m[INFO]:  [0musing [/home/runner/.local/share/godot/app_userdata/ZOMBIES] for temporary output.
 Godot version:  4.7.2
 GUT version:  9.7.1
-SCRIPT ERROR: Parse Error: Too many arguments for "is_equal_approx()" call. Expected at most 2 but received 3.
-          at: GDScript::reload (res://test/unit/test_house_test_scene.gd:260)
-          GDScript backtrace (most recent call first):
-              [0] load_script_using_custom_warnings (res://addons/gut/warnings_manager.gd:173)
-              [1] _parse_script (res://addons/gut/test_collector.gd:76)
-              [2] add_script (res://addons/gut/test_collector.gd:128)
-              [3] add_script (res://addons/gut/gut.gd:1070)
-              [4] add_directory (res://addons/gut/gut.gd:1093)
-              [5] _apply_options (res://addons/gut/gut_config.gd:136)
-              [6] apply_options (res://addons/gut/gut_config.gd:207)
-              [7] run_tests (res://addons/gut/gui/GutRunner.gd:192)
-              [8] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
-              [9] main (res://addons/gut/cli/gut_cli.gd:297)
-              [10] _init (res://addons/gut/gut_cmdln.gd:39)
-SCRIPT ERROR: Parse Error: Too many arguments for "is_equal_approx()" call. Expected at most 2 but received 3.
-          at: GDScript::reload (res://test/unit/test_house_test_scene.gd:301)
-          GDScript backtrace (most recent call first):
-              [0] load_script_using_custom_warnings (res://addons/gut/warnings_manager.gd:173)
-              [1] _parse_script (res://addons/gut/test_collector.gd:76)
-              [2] add_script (res://addons/gut/test_collector.gd:128)
-              [3] add_script (res://addons/gut/gut.gd:1070)
-              [4] add_directory (res://addons/gut/gut.gd:1093)
-              [5] _apply_options (res://addons/gut/gut_config.gd:136)
-              [6] apply_options (res://addons/gut/gut_config.gd:207)
-              [7] run_tests (res://addons/gut/gui/GutRunner.gd:192)
-              [8] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
-              [9] main (res://addons/gut/cli/gut_cli.gd:297)
-              [10] _init (res://addons/gut/gut_cmdln.gd:39)
-SCRIPT ERROR: Parse Error: Too many arguments for "is_equal_approx()" call. Expected at most 2 but received 3.
-          at: GDScript::reload (res://test/unit/test_house_test_scene.gd:310)
-          GDScript backtrace (most recent call first):
-              [0] load_script_using_custom_warnings (res://addons/gut/warnings_manager.gd:173)
-              [1] _parse_script (res://addons/gut/test_collector.gd:76)
-              [2] add_script (res://addons/gut/test_collector.gd:128)
-              [3] add_script (res://addons/gut/gut.gd:1070)
-              [4] add_directory (res://addons/gut/gut.gd:1093)
-              [5] _apply_options (res://addons/gut/gut_config.gd:136)
-              [6] apply_options (res://addons/gut/gut_config.gd:207)
-              [7] run_tests (res://addons/gut/gui/GutRunner.gd:192)
-              [8] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
-              [9] main (res://addons/gut/cli/gut_cli.gd:297)
-              [10] _init (res://addons/gut/gut_cmdln.gd:39)
-SCRIPT ERROR: Parse Error: Static function "set_action_pressed()" not found in base "GDScriptNativeClass".
-          at: GDScript::reload (res://test/unit/test_house_test_scene.gd:314)
-          GDScript backtrace (most recent call first):
-              [0] load_script_using_custom_warnings (res://addons/gut/warnings_manager.gd:173)
-              [1] _parse_script (res://addons/gut/test_collector.gd:76)
-              [2] add_script (res://addons/gut/test_collector.gd:128)
-              [3] add_script (res://addons/gut/gut.gd:1070)
-              [4] add_directory (res://addons/gut/gut.gd:1093)
-              [5] _apply_options (res://addons/gut/gut_config.gd:136)
-              [6] apply_options (res://addons/gut/gut_config.gd:207)
-              [7] run_tests (res://addons/gut/gui/GutRunner.gd:192)
-              [8] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
-              [9] main (res://addons/gut/cli/gut_cli.gd:297)
-              [10] _init (res://addons/gut/gut_cmdln.gd:39)
-SCRIPT ERROR: Parse Error: Static function "set_action_pressed()" not found in base "GDScriptNativeClass".
-          at: GDScript::reload (res://test/unit/test_house_test_scene.gd:317)
-          GDScript backtrace (most recent call first):
-              [0] load_script_using_custom_warnings (res://addons/gut/warnings_manager.gd:173)
-              [1] _parse_script (res://addons/gut/test_collector.gd:76)
-              [2] add_script (res://addons/gut/test_collector.gd:128)
-              [3] add_script (res://addons/gut/gut.gd:1070)
-              [4] add_directory (res://addons/gut/gut.gd:1093)
-              [5] _apply_options (res://addons/gut/gut_config.gd:136)
-              [6] apply_options (res://addons/gut/gut_config.gd:207)
-              [7] run_tests (res://addons/gut/gui/GutRunner.gd:192)
-              [8] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
-              [9] main (res://addons/gut/cli/gut_cli.gd:297)
-              [10] _init (res://addons/gut/gut_cmdln.gd:39)
-SCRIPT ERROR: Parse Error: Static function "set_action_pressed()" not found in base "GDScriptNativeClass".
-          at: GDScript::reload (res://test/unit/test_house_test_scene.gd:318)
-          GDScript backtrace (most recent call first):
-              [0] load_script_using_custom_warnings (res://addons/gut/warnings_manager.gd:173)
-              [1] _parse_script (res://addons/gut/test_collector.gd:76)
-              [2] add_script (res://addons/gut/test_collector.gd:128)
-              [3] add_script (res://addons/gut/gut.gd:1070)
-              [4] add_directory (res://addons/gut/gut.gd:1093)
-              [5] _apply_options (res://addons/gut/gut_config.gd:136)
-              [6] apply_options (res://addons/gut/gut_config.gd:207)
-              [7] run_tests (res://addons/gut/gui/GutRunner.gd:192)
-              [8] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
-              [9] main (res://addons/gut/cli/gut_cli.gd:297)
-              [10] _init (res://addons/gut/gut_cmdln.gd:39)
-SCRIPT ERROR: Parse Error: Static function "set_action_pressed()" not found in base "GDScriptNativeClass".
-          at: GDScript::reload (res://test/unit/test_house_test_scene.gd:319)
-          GDScript backtrace (most recent call first):
-              [0] load_script_using_custom_warnings (res://addons/gut/warnings_manager.gd:173)
-              [1] _parse_script (res://addons/gut/test_collector.gd:76)
-              [2] add_script (res://addons/gut/test_collector.gd:128)
-              [3] add_script (res://addons/gut/gut.gd:1070)
-              [4] add_directory (res://addons/gut/gut.gd:1093)
-              [5] _apply_options (res://addons/gut/gut_config.gd:136)
-              [6] apply_options (res://addons/gut/gut_config.gd:207)
-              [7] run_tests (res://addons/gut/gui/GutRunner.gd:192)
-              [8] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
-              [9] main (res://addons/gut/cli/gut_cli.gd:297)
-              [10] _init (res://addons/gut/gut_cmdln.gd:39)
-SCRIPT ERROR: Parse Error: Static function "set_action_pressed()" not found in base "GDScriptNativeClass".
-          at: GDScript::reload (res://test/unit/test_house_test_scene.gd:320)
-          GDScript backtrace (most recent call first):
-              [0] load_script_using_custom_warnings (res://addons/gut/warnings_manager.gd:173)
-              [1] _parse_script (res://addons/gut/test_collector.gd:76)
-              [2] add_script (res://addons/gut/test_collector.gd:128)
-              [3] add_script (res://addons/gut/gut.gd:1070)
-              [4] add_directory (res://addons/gut/gut.gd:1093)
-              [5] _apply_options (res://addons/gut/gut_config.gd:136)
-              [6] apply_options (res://addons/gut/gut_config.gd:207)
-              [7] run_tests (res://addons/gut/gui/GutRunner.gd:192)
-              [8] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
-              [9] main (res://addons/gut/cli/gut_cli.gd:297)
-              [10] _init (res://addons/gut/gut_cmdln.gd:39)
-ERROR: Failed to load script "res://test/unit/test_house_test_scene.gd" with error "Parse error".
-   at: load (modules/gdscript/gdscript_resource_format.cpp:46)
-   GDScript backtrace (most recent call first):
-       [0] load_script_using_custom_warnings (res://addons/gut/warnings_manager.gd:173)
-       [1] _parse_script (res://addons/gut/test_collector.gd:76)
-       [2] add_script (res://addons/gut/test_collector.gd:128)
-       [3] add_script (res://addons/gut/gut.gd:1070)
-       [4] add_directory (res://addons/gut/gut.gd:1093)
-       [5] _apply_options (res://addons/gut/gut_config.gd:136)
-       [6] apply_options (res://addons/gut/gut_config.gd:207)
-       [7] run_tests (res://addons/gut/gui/GutRunner.gd:192)
-       [8] _run_tests (res://addons/gut/cli/gut_cli.gd:239)
-       [9] main (res://addons/gut/cli/gut_cli.gd:297)
-       [10] _init (res://addons/gut/gut_cmdln.gd:39)
-[33m[GUT WARNING]:  [0mIgnoring script res://test/unit/test_house_test_scene.gd because it does not extend GutTest
 [4m
 
 res://test/unit/test_anti_peek.gd
@@ -499,7 +372,7 @@ res://test/unit/test_house_plan.gd
 * test_mesh_builder_does_not_mutate_plan
 [32m    [Passed]:  [0m[6] expected to equal [6]:  
 [33m    83 Orphans[0m
-[33m        * [House_house-uuid-1:<Node3D#111736261255>] + 82[0m
+[33m        * [House_house-uuid-1:<Node3D#114219289303>] + 82[0m
 * test_mesh_builder_floors_not_z_fighting
 [32m    [Passed] [0m
 * test_mesh_builder_doors_have_frame_elements
@@ -545,7 +418,7 @@ res://test/unit/test_house_system.gd
 * test_create_house_registers_destructibles
 [32m    [Passed] [0m
 * test_create_house_same_id_returns_cached
-[32m    [Passed]:  [0m[():<Resource#-9223371888342856723>(house_state.gd)] expected to equal [():<Resource#-9223371888342856723>(house_state.gd)]:  
+[32m    [Passed]:  [0m[():<Resource#-9223371885859828675>(house_state.gd)] expected to equal [():<Resource#-9223371885859828675>(house_state.gd)]:  
 * test_create_house_invalid_descriptor_returns_null
 WARNING: HouseSystem: descriptor inválido
      at: push_warning (core/variant/variant_utility.cpp:1033)
@@ -583,7 +456,7 @@ WARNING: HouseSystem: descriptor inválido
 [32m    [Passed] [0m
 [32m    [Passed] [0m
 [33m    83 Orphans[0m
-[33m        * [House_house-00d36aab:<Node3D#157739387912>] + 82[0m
+[33m        * [House_house-00d36aab:<Node3D#160222415960>] + 82[0m
 * test_save_house_unknown_returns_error
 [32m    [Passed] [0m
 * test_load_house_unknown_returns_false
@@ -628,6 +501,116 @@ WARNING: HouseSystem: GLB não encontrado em res://assets/buildings/nao_existe.g
 [32m    [Passed] [0m
 [33m83 orphans[0m
 [1m23/23 passed.
+[0m[4m
+
+res://test/unit/test_house_test_scene.gd
+[0m* test_scene_is_node3d
+[32m    [Passed] [0m
+* test_house_system_created
+[32m    [Passed] [0m
+* test_player_system_created
+[32m    [Passed] [0m
+* test_camera_rig_created
+[32m    [Passed] [0m
+* test_house_node_built
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_house_state_generated
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_player_body_created
+[32m    [Passed] [0m
+* test_player_body_has_collision
+[32m    [Passed] [0m
+* test_player_body_positioned_at_start
+[32m    [Passed]:  [0m[6.0] expected to equal [6.0]:  
+[32m    [Passed]:  [0m[7.0] expected to equal [7.0]:  
+* test_camera_created_and_current
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_house_has_doors_as_children
+[32m    [Passed] [0m
+* test_house_has_anchors_as_markers
+[32m    [Passed] [0m
+* test_house_has_walls_with_collision
+[32m    [Passed] [0m
+* test_camera_toggle_works
+[32m    [Passed] [0m
+[32m    [Passed]:  [0m[1] expected to equal [1]:  
+* test_process_updates_camera_position
+[32m    [Passed] [0m
+* test_process_with_no_movement_keeps_player_alive
+[32m    [Passed] [0m
+* test_camera_third_person_positioned_behind_player
+[32m    [Passed] [0m
+* test_all_phase1_systems_integrated
+[32m    [Passed]:  [0mExpected [():<Resource#-9223371798450533064>(house_system.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [():<Resource#-9223371798232430978>(player_system.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [():<Resource#-9223371798198874819>(camera_rig.gd)] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [House_house-d7028281:<Node3D#238723009873>] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [@CharacterBody3D@3230:<CharacterBody3D#241138928549>] to be anything but NULL:  
+[32m    [Passed]:  [0mExpected [@Camera3D@3231:<Camera3D#241239591886>] to be anything but NULL:  
+* test_environment_is_set_up
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_hud_label_exists
+[32m    [Passed] [0m
+* test_yaw_and_pitch_initialized
+[32m    [Passed]:  [0m[0.0] expected to equal [0.0]:  
+[32m    [Passed]:  [0m[0.0] expected to equal [0.0]:  
+* test_apply_mouse_motion_updates_yaw_and_pitch
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_apply_mouse_motion_clamps_pitch_third_person
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_apply_mouse_motion_clamps_pitch_first_person
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_mouse_look_only_when_mouse_captured
+[32m    [Passed]:  [0m[0.0] expected to equal [0.0]:  
+* test_mouse_button_left_captures_and_releases_mouse
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_camera_toggle_preserves_orientation
+[32m    [Passed]:  [0m[1.234] expected to equal [1.234]:  
+[32m    [Passed]:  [0m[0.5] expected to equal [0.5]:  
+[32m    [Passed] [0m
+[32m    [Passed]:  [0m[1.234] expected to equal [1.234]:  
+[32m    [Passed]:  [0m[0.5] expected to equal [0.5]:  
+* test_world_move_direction_forward_aligns_with_yaw
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_world_move_direction_strafe_perpendicular
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_world_move_direction_rotates_with_yaw
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_look_direction_first_person_uses_pitch
+[32m    [Passed] [0m
+* test_process_body_yaw_converges_to_mouse_yaw_when_idle
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_wasd_movement_does_not_alter_camera_yaw
+[32m    [Passed]:  [0m[0.3] expected to equal [0.3]:  
+[32m    [Passed]:  [0m[0.1] expected to equal [0.1]:  
+* test_lerp_angle_interpolates_shortest_path
+[32m    [Passed] [0m
+* test_lerp_angle_identity_at_bounds
+[32m    [Passed] [0m
+[32m    [Passed] [0m
+* test_body_rotation_initialized_to_zero
+[32m    [Passed]:  [0m[0.0] expected to equal [0.0]:  
+* test_body_rotation_follows_movement_direction
+[32m    [Passed] [0m
+[32m    [Passed]:  [0m[0.0] expected to equal [0.0]:  
+* test_body_rotation_returns_to_mouse_yaw_when_idle
+[32m    [Passed] [0m
+* test_update_body_rotation_converges_over_ticks
+[32m    [Passed] [0m
+[1m39/39 passed.
 [0m[4m
 
 res://test/unit/test_hud_system.gd
@@ -928,10 +911,10 @@ res://test/unit/test_zombies.gd
 [33m==============================================[0m
 test_house_plan.gd
     - test_mesh_builder_does_not_mutate_plan
-[33m        * [House_house-uuid-1:<Node3D#111736261255>] + 82[0m
+[33m        * [House_house-uuid-1:<Node3D#114219289303>] + 82[0m
 test_house_system.gd
     - test_save_and_load_house_roundtrip
-[33m        * [House_house-00d36aab:<Node3D#157739387912>] + 82[0m
+[33m        * [House_house-00d36aab:<Node3D#160222415960>] + 82[0m
 
 
 [33m==============================================
@@ -940,14 +923,14 @@ test_house_system.gd
 [0m
 Totals
 ------
-Warnings              2
+Warnings              1
 
-Scripts              13
-Tests               175
-Passing Tests       175
-Asserts             473
+Scripts              14
+Tests               214
+Passing Tests       214
+Asserts             540
 Orphans             166
-Time              0.51s
+Time              0.626s
 
 
 [32m---- All tests passed! ----
