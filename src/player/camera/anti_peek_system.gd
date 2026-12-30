@@ -70,7 +70,7 @@ func filter_visible(
 ) -> Array[Node3D]:
 	var visible: Array[Node3D] = []
 	for entity in entities:
-		if not is_instance_valid(entity):
+		if not is_instance_valid(entity) or not entity.is_inside_tree():
 			continue
 		var entity_rid := RID()
 		if entity is CollisionObject3D:
