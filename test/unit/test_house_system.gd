@@ -142,6 +142,7 @@ func test_save_and_load_house_roundtrip() -> void:
 	var loaded: bool = system2.load_house("casa_save")
 	assert_true(loaded)
 	assert_true(state2.building_persistence.is_broken(portas[0]))
+	system2.clear()
 
 func test_save_house_unknown_returns_error() -> void:
 	var err: Error = system.save_house("nao_existe")
@@ -198,3 +199,67 @@ func test_house_plan_elements_have_uuids() -> void:
 		assert_true(door.has("uuid"))
 	for win in state.house_plan.windows:
 		assert_true(win.has("uuid"))
+
+func _find_interactable(root: Node, persistent_type: String) -> ProceduralInteractable:
+	for candidate: Node in root.find_children("*", "Node3D", true, false):
+		if candidate is ProceduralInteractable:
+			var interactable := candidate as ProceduralInteractable
+			if interactable.persistent_type == persistent_type:
+				return interactable
+	return null
+
+func test_persisted_registration_uses_plan_uuids() -> void:
+	var state := system.create_house(_make_descriptor("casa_uuids"))
+	for door_data: Dictionary in state.house_plan.doors:
+		var uuid: String = str(door_data.get("uuid", ""))
+		assert_false(uuid.is_empty())
+		assert_false(state.building_persistence.get_element_state("porta", uuid).is_empty())
+	for element_data: Dictionary in state.house_plan.interactive_elements:
+		if str(element_data.get("type", "")) == "portao":
+			var uuid: String = str(element_data.get("uuid", ""))
+			assert_false(state.building_persistence.get_element_state("portao", uuid).is_empty())
+
+func test_unload_and_recreate_restores_open_door_and_gate_by_uuid() -> void:
+	var descriptor := _make_descriptor("casa_reload")
+	var first := system.create_house(descriptor)
+	var door := _find_interactable(first.scene as Node, "porta") as ProceduralDoor
+	var gate := _find_interactable(first.scene as Node, "portao") as ProceduralGate
+	assert_not_null(door)
+	assert_not_null(gate)
+	assert_true(door.set_open(true))
+	door.set_locked(true)
+	assert_true(gate.set_open(true))
+	var door_uuid: String = door.persistent_uuid
+	var gate_uuid: String = gate.persistent_uuid
+
+	assert_eq(system.unload_house("casa_reload"), OK)
+	assert_null(system.get_house("casa_reload"))
+	assert_eq(system.house_count(), 0)
+
+	var recreated := system.create_house(_make_descriptor("casa_reload"))
+	var restored_door := _find_interactable(recreated.scene as Node, "porta") as ProceduralDoor
+	var restored_gate := _find_interactable(recreated.scene as Node, "portao") as ProceduralGate
+	assert_eq(restored_door.persistent_uuid, door_uuid)
+	assert_eq(restored_gate.persistent_uuid, gate_uuid)
+	assert_true(restored_door.is_open)
+	assert_true(restored_door.is_locked)
+	assert_true(restored_gate.is_open)
+
+func test_two_buildings_share_one_chunk_save_without_data_loss() -> void:
+	var first_descriptor := _make_descriptor("casa_compartilhada_a")
+	first_descriptor.chunk_id = "chunk_duas_casas"
+	var second_descriptor := _make_descriptor("casa_compartilhada_b")
+	second_descriptor.chunk_id = "chunk_duas_casas"
+	var first := system.create_house(first_descriptor)
+	var first_door := _find_interactable(first.scene as Node, "porta") as ProceduralDoor
+	assert_true(first_door.set_open(true))
+	assert_eq(system.save_house("casa_compartilhada_a"), OK)
+
+	var second := system.create_house(second_descriptor)
+	var second_gate := _find_interactable(second.scene as Node, "portao") as ProceduralGate
+	assert_true(second_gate.set_open(true))
+	assert_eq(system.save_house("casa_compartilhada_b"), OK)
+
+	var saved := chunk_persistence.load_chunk("chunk_duas_casas")
+	assert_true(saved.has(first.descriptor.building_uuid))
+	assert_true(saved.has(second.descriptor.building_uuid))
