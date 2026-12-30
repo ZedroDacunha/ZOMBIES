@@ -200,6 +200,8 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		var axis: int = int(door.get("axis", 0))
 		var pivot := ProceduralDoor.new()
 		pivot.name = "Door_%s" % str(door.get("uuid", "unknown"))
+		pivot.persistent_type = "porta"
+		pivot.persistent_uuid = str(door.get("uuid", ""))
 		pivot.set_locked(false)
 		pivot.set_open(false)
 		pivot.interaction_offset = (
@@ -302,6 +304,8 @@ func _build_interactive_elements(root: Node3D, plan: HousePlan) -> void:
 			var height: float = float(params.get("height", 2.0))
 			var gate := ProceduralGate.new()
 			gate.name = "Gate_%s" % element_id
+			gate.persistent_type = "portao"
+			gate.persistent_uuid = element_id
 			gate.position = element_position
 			gate.slide_distance = width
 			gate.interaction_offset = Vector3(0.0, height * 0.5, 0.0)

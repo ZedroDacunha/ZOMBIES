@@ -13,6 +13,8 @@ var cam: Camera3D
 var camera_pivot: Node3D
 var spring_arm: SpringArm3D
 var house_state: HouseState
+var interior_volume: HouseInteriorVolume
+var is_player_inside_house: bool = false
 
 @export var house_seed: int = 42
 @export var building_id: String = "casa_fronteiriça_01"
@@ -34,6 +36,7 @@ func _ready() -> void:
 	_setup_systems()
 	_build_house()
 	_build_player()
+	_build_interior_volume()
 	_build_camera()
 	_setup_input()
 	_build_hud()
@@ -46,6 +49,8 @@ func _exit_tree() -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if house_system != null:
+		if house_state != null:
+			house_system.save_house(building_id)
 		house_system.clear()
 
 func _setup_environment() -> void:
@@ -140,6 +145,60 @@ func _build_house() -> void:
 	house_node = house_state.scene as Node3D
 	if house_node != null:
 		add_child(house_node)
+
+## Cria o trigger de interior usando a âncora determinística da planta.
+func _build_interior_volume() -> void:
+	if house_state == null or house_state.house_plan == null or house_node == null:
+		return
+	for anchor: Dictionary in house_state.house_plan.anchors:
+		if str(anchor.get("type", "")) != "area_interior":
+			continue
+		var params: Dictionary = anchor.get("params", {})
+		var bounds: Dictionary = params.get("bounds", {})
+		var volume := HouseInteriorVolume.new()
+		volume.name = "InteriorVolume"
+		if not volume.configure(bounds, house_state.house_plan.floor_height):
+			volume.free()
+			return
+		volume.occupant_entered.connect(_on_interior_occupant_entered)
+		volume.occupant_exited.connect(_on_interior_occupant_exited)
+		house_node.add_child(volume)
+		interior_volume = volume
+		return
+
+func _on_interior_occupant_entered(body: Node3D) -> void:
+	if body != player_body or is_player_inside_house:
+		return
+	is_player_inside_house = true
+	_event_bus.emit(EventBus.Channel.WORLD, {
+		"type": "house_interior_entered",
+		"building_id": building_id,
+	})
+
+func _on_interior_occupant_exited(body: Node3D) -> void:
+	if body != player_body or not is_player_inside_house:
+		return
+	is_player_inside_house = false
+	_event_bus.emit(EventBus.Channel.WORLD, {
+		"type": "house_interior_exited",
+		"building_id": building_id,
+	})
+
+## Descarrega a casa salvando portas/portão. Pode ser recriada por reload_house().
+func unload_house() -> Error:
+	var result: Error = house_system.unload_house(building_id)
+	if result != OK:
+		return result
+	house_state = null
+	house_node = null
+	interior_volume = null
+	is_player_inside_house = false
+	return OK
+
+func reload_house() -> bool:
+	_build_house()
+	_build_interior_volume()
+	return house_state != null and house_node != null
 
 func _build_player() -> void:
 	player_body = CharacterBody3D.new()
