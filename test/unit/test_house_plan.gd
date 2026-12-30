@@ -308,7 +308,7 @@ func test_mesh_builder_adds_weathered_architectural_details() -> void:
 	for child: Node in scene.find_children("*", "MeshInstance3D", true, false):
 		if child.name.begins_with("MasonryPier_"):
 			masonry_piers += 1
-	assert_true(masonry_piers >= 8)
+	assert_eq(masonry_piers, 0, "Muros devem permanecer planos, sem pilares salientes")
 	var veranda_columns: int = 0
 	for child: Node in scene.find_children("*", "MeshInstance3D", true, false):
 		if child.name.begins_with("VerandaConcreteColumn_"):
@@ -696,7 +696,7 @@ func test_boundary_walls_have_flush_coping_without_masonry_piers() -> void:
 	var coping_count: int = 0
 	var pier_count: int = 0
 	for candidate: Node in scene.find_children("*", "MeshInstance3D", true, false):
-		if candidate.name == "WallCoping":
+		if candidate.name.begins_with("WallCoping"):
 			coping_count += 1
 			var box := (candidate as MeshInstance3D).mesh as BoxMesh
 			assert_not_null(box)
