@@ -14,6 +14,9 @@ enum Mode { FIRST_PERSON, THIRD_PERSON }
 @export var first_person_pitch_limit: float = 85.0
 @export var third_person_pitch_limit: float = 75.0
 
+## Bloqueia apenas o controle de orientação pelo mouse (ex.: UI aberta).
+var mouse_look_enabled: bool = true
+
 var yaw: float = 0.0
 var pitch: float = 0.0
 var camera_position: Vector2 = Vector2.ZERO
@@ -21,11 +24,17 @@ var first_person_position: Vector2 = Vector2.ZERO
 var third_person_position: Vector2 = Vector2.ZERO
 
 func apply_mouse_motion(relative: Vector2) -> void:
+	if not mouse_look_enabled:
+		return
 	yaw = wrapf(yaw - relative.x * mouse_sensitivity, -PI, PI)
 	pitch -= relative.y * mouse_sensitivity
 	var limit_degrees: float = first_person_pitch_limit if is_first_person() else third_person_pitch_limit
 	var limit_radians: float = deg_to_rad(limit_degrees)
 	pitch = clampf(pitch, -limit_radians, limit_radians)
+
+## Habilita ou bloqueia a rotação da câmera pelo mouse.
+func set_mouse_look_enabled(enabled: bool) -> void:
+	mouse_look_enabled = enabled
 
 func set_mode(new_mode: Mode) -> void:
 	# A troca de perspectiva não altera a orientação atual.

@@ -151,16 +151,83 @@ func test_environment_is_set_up() -> void:
 	assert_true(has_light)
 	assert_true(has_ground)
 
-func test_hud_label_exists() -> void:
-	# Deve ter um Label de status no CanvasLayer (indicador visual)
-	var has_label: bool = false
-	for child in scene.get_children():
-		if child is CanvasLayer:
-			for sub in child.get_children():
-				if sub is Label:
-					has_label = true
-					break
-	assert_true(has_label)
+func test_hud_view_is_created_with_minimal_controls() -> void:
+	assert_true(scene.hud_system is HudSystem)
+	assert_true(scene.hud_view is HudView)
+	assert_true(scene.hud_view.health_bar is ProgressBar)
+	assert_true(scene.hud_view.stamina_bar is ProgressBar)
+	assert_true(scene.hud_view.inventory_button is Button)
+	assert_true(scene.hud_view.crosshair is Label)
+	assert_eq(scene.hud_view.health_bar.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(scene.hud_view.inventory_button.mouse_filter, Control.MOUSE_FILTER_STOP)
+
+func test_hud_snapshot_updates_from_player_state() -> void:
+	scene.player_system.player_state.health = 45.0
+	scene.player_system.player_state.stamina = 30.0
+	scene._physics_process(0.016)
+	assert_almost_eq(scene.hud_system.hud_data.health_percent, 0.45, 0.0001)
+	assert_almost_eq(scene.hud_system.hud_data.stamina_percent, 0.3, 0.0001)
+
+func test_toggle_inventory_releases_mouse_and_blocks_camera_look() -> void:
+	scene.hud_view.set_inventory_open(true)
+	assert_true(scene.hud_system.inventory_open)
+	assert_true(scene.hud_view.inventory_panel.visible)
+	assert_false(scene.hud_view.crosshair.visible)
+	assert_false(scene.hud_view.mouse_capture_requested)
+	assert_false(scene.camera_rig.mouse_look_enabled)
+	var yaw_before: float = scene.camera_rig.yaw
+	var pitch_before: float = scene.camera_rig.pitch
+	scene.camera_rig.apply_mouse_motion(Vector2(120.0, -60.0))
+	assert_almost_eq(scene.camera_rig.yaw, yaw_before, 0.0001)
+	assert_almost_eq(scene.camera_rig.pitch, pitch_before, 0.0001)
+	assert_false(get_tree().paused)
+
+func test_closing_inventory_restores_cursor_intent_and_camera_look() -> void:
+	scene.hud_view.set_inventory_open(true)
+	assert_true(scene.hud_view.handle_cancel())
+	assert_false(scene.hud_system.inventory_open)
+	assert_false(scene.hud_view.inventory_panel.visible)
+	assert_true(scene.hud_view.crosshair.visible)
+	assert_true(scene.hud_view.mouse_capture_requested)
+	assert_true(scene.camera_rig.mouse_look_enabled)
+
+func test_escape_precedence_closes_inventory_before_releasing_cursor() -> void:
+	assert_false(scene.hud_view.handle_cancel())
+	scene.hud_view.release_mouse_cursor()
+	assert_false(scene.hud_view.mouse_capture_requested)
+	scene.hud_view.set_inventory_open(true)
+	assert_false(scene.hud_view.mouse_capture_requested)
+	assert_true(scene.hud_view.handle_cancel())
+	assert_true(scene.hud_view.mouse_capture_requested)
+	assert_false(scene.hud_system.inventory_open)
+
+func test_inventory_input_has_tab_and_i_bindings() -> void:
+	assert_true(InputMap.has_action("toggle_inventory"))
+	var has_tab: bool = false
+	var has_i: bool = false
+	for input_event: InputEvent in InputMap.action_get_events("toggle_inventory"):
+		if input_event is InputEventKey:
+			var key_event := input_event as InputEventKey
+			has_tab = has_tab or key_event.physical_keycode == KEY_TAB
+			has_i = has_i or key_event.physical_keycode == KEY_I
+	assert_true(has_tab)
+	assert_true(has_i)
+
+func test_wasd_command_and_camera_toggle_remain_available_with_inventory_open() -> void:
+	scene.hud_view.set_inventory_open(true)
+	var yaw_before: float = scene.camera_rig.yaw
+	var pitch_before: float = scene.camera_rig.pitch
+	var command := MoveCommand.new()
+	command.direction = Vector2.RIGHT
+	command.intensity = 1.0
+	assert_true(scene._command_bus.dispatch("move", command))
+	assert_almost_eq(scene.camera_rig.yaw, yaw_before, 0.0001)
+	assert_almost_eq(scene.camera_rig.pitch, pitch_before, 0.0001)
+	var previous_mode: CameraRig.Mode = scene.camera_rig.mode
+	scene.camera_rig.toggle()
+	scene._update_camera_mode()
+	assert_ne(scene.camera_rig.mode, previous_mode)
+	assert_false(get_tree().paused)
 
 func test_capsule_base_is_aligned_to_feet() -> void:
 	var collision := scene.player_body.get_node("PlayerCollision") as CollisionShape3D

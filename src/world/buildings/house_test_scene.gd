@@ -24,9 +24,8 @@ var house_state: HouseState
 var _event_bus: EventBus
 var _command_bus: CommandBus
 var _last_move_direction: Vector3 = Vector3.ZERO
-var _hud_label: Label
-var _health_bar: ProgressBar
-var _stamina_bar: ProgressBar
+var hud_system: HudSystem
+var hud_view: HudView
 
 func _ready() -> void:
 	_setup_environment()
@@ -40,6 +39,8 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _exit_tree() -> void:
+	if camera_rig != null:
+		camera_rig.set_mouse_look_enabled(true)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if house_system != null:
@@ -109,6 +110,9 @@ func _setup_systems() -> void:
 	player_system.command_bus = _command_bus
 	player_system.setup()
 	player_system.player_state.position = player_start
+
+	hud_system = HudSystem.new()
+	hud_system.setup(player_system.player_state, _event_bus)
 
 	camera_rig = CameraRig.new()
 	camera_rig.mode = CameraRig.Mode.THIRD_PERSON
@@ -180,64 +184,52 @@ func _build_camera() -> void:
 	_update_camera_mode()
 
 func _setup_input() -> void:
-	var bindings: Dictionary = {
-		"move_forward": KEY_W,
-		"move_backward": KEY_S,
-		"move_left": KEY_A,
-		"move_right": KEY_D,
-		"toggle_camera": KEY_C,
-	}
-	for action_name in bindings:
-		if not InputMap.has_action(action_name):
-			InputMap.add_action(action_name)
-		if InputMap.action_get_events(action_name).is_empty():
-			var key_event := InputEventKey.new()
-			key_event.physical_keycode = bindings[action_name]
-			InputMap.action_add_event(action_name, key_event)
+	_ensure_input_action("move_forward", [KEY_W])
+	_ensure_input_action("move_backward", [KEY_S])
+	_ensure_input_action("move_left", [KEY_A])
+	_ensure_input_action("move_right", [KEY_D])
+	_ensure_input_action("toggle_camera", [KEY_C])
+	_ensure_input_action("toggle_inventory", [KEY_TAB, KEY_I])
+
+## Garante cada tecla da ação sem duplicar bindings já configurados.
+func _ensure_input_action(action_name: String, keycodes: Array[int]) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	for keycode: int in keycodes:
+		var already_bound: bool = false
+		for existing_event: InputEvent in InputMap.action_get_events(action_name):
+			if existing_event is InputEventKey:
+				var existing_key := existing_event as InputEventKey
+				if existing_key.physical_keycode == keycode or existing_key.keycode == keycode:
+					already_bound = true
+					break
+		if already_bound:
+			continue
+		var key_event := InputEventKey.new()
+		key_event.physical_keycode = keycode
+		InputMap.action_add_event(action_name, key_event)
 
 func _build_hud() -> void:
-	var canvas := CanvasLayer.new()
-	canvas.name = "MinimalHUD"
-	add_child(canvas)
-	_hud_label = Label.new()
-	_hud_label.text = "Mouse: Olhar  |  WASD: Mover  |  C: Troca Câmera  |  Esc: Liberar mouse"
-	_hud_label.position = Vector2(16.0, 12.0)
-	_hud_label.add_theme_font_size_override("font_size", 15)
-	canvas.add_child(_hud_label)
-
-	var crosshair := Label.new()
-	crosshair.text = "+"
-	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	crosshair.position = Vector2(-5.0, -9.0)
-	crosshair.add_theme_font_size_override("font_size", 20)
-	canvas.add_child(crosshair)
-
-	_health_bar = _make_hud_bar(canvas, Vector2(18.0, -54.0), Color(0.68, 0.18, 0.16))
-	_stamina_bar = _make_hud_bar(canvas, Vector2(18.0, -32.0), Color(0.75, 0.68, 0.25))
-
-func _make_hud_bar(parent: Node, offset: Vector2, fill_color: Color) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bar.position = offset
-	bar.size = Vector2(190.0, 10.0)
-	bar.min_value = 0.0
-	bar.max_value = 100.0
-	bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = fill_color
-	bar.add_theme_stylebox_override("fill", fill)
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0.04, 0.045, 0.04, 0.72)
-	bar.add_theme_stylebox_override("background", background)
-	parent.add_child(bar)
-	return bar
+	var hud_scene: PackedScene = preload("res://src/player/ui/hud_view.tscn")
+	hud_view = hud_scene.instantiate() as HudView
+	hud_view.setup(hud_system, camera_rig)
+	add_child(hud_view)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key_event := event as InputEventKey
 		if key_event.pressed and not key_event.echo:
+			if key_event.is_action_pressed("toggle_inventory"):
+				if hud_view != null:
+					hud_view.toggle_inventory()
+				get_viewport().set_input_as_handled()
+				return
 			if key_event.keycode == KEY_ESCAPE:
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				var inventory_closed: bool = hud_view != null and hud_view.handle_cancel()
+				if not inventory_closed and hud_view != null:
+					hud_view.release_mouse_cursor()
+				elif not inventory_closed and DisplayServer.get_name() != "headless":
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				get_viewport().set_input_as_handled()
 				return
 			if key_event.keycode == KEY_C:
@@ -245,14 +237,22 @@ func _input(event: InputEvent) -> void:
 				_update_camera_mode()
 				get_viewport().set_input_as_handled()
 				return
-	if event is InputEventMouseButton:
-		var mouse_button := event as InputEventMouseButton
-		if mouse_button.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		camera_rig.apply_mouse_motion((event as InputEventMouseMotion).relative)
-		_apply_camera_rotation()
+		if camera_rig != null and camera_rig.mouse_look_enabled:
+			camera_rig.apply_mouse_motion((event as InputEventMouseMotion).relative)
+			_apply_camera_rotation()
+
+## O clique só recaptura o mouse quando a interface não consumiu o evento.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton:
+		return
+	var mouse_button := event as InputEventMouseButton
+	if not mouse_button.pressed:
+		return
+	if hud_system != null and hud_system.inventory_open:
+		return
+	if hud_view != null and not hud_view.mouse_capture_requested:
+		hud_view.capture_mouse_cursor()
 
 func _physics_process(delta: float) -> void:
 	if player_system == null or player_body == null:
@@ -291,9 +291,9 @@ func _physics_process(delta: float) -> void:
 	player_visual.rotation.y = camera_rig.yaw
 	player_visual.animate(delta, Vector2(player_body.velocity.x, player_body.velocity.z).length(), max_speed)
 	_update_camera_follow(delta)
-	if _health_bar != null:
-		_health_bar.value = player_system.player_state.health
-		_stamina_bar.value = player_system.player_state.stamina
+	if hud_system != null and hud_view != null:
+		hud_system.update()
+		hud_view.set_hud_data(hud_system.hud_data)
 
 func _update_camera_follow(delta: float) -> void:
 	var target_height: float = camera_rig.eye_height if camera_rig.is_first_person() else camera_rig.third_person_height

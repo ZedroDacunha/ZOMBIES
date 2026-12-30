@@ -131,3 +131,20 @@ func test_toggle_keeps_pitch_even_when_modes_have_different_mouse_clamps() -> vo
 	assert_almost_eq(rig.pitch, deg_to_rad(85.0), 0.0001)
 	rig.apply_mouse_motion(Vector2.ZERO)
 	assert_almost_eq(rig.pitch, deg_to_rad(75.0), 0.0001)
+
+func test_mouse_look_lock_ignores_motion_and_preserves_orientation() -> void:
+	rig.yaw = 0.4
+	rig.pitch = 0.2
+	rig.set_mouse_look_enabled(false)
+	rig.apply_mouse_motion(Vector2(120.0, -60.0))
+	assert_almost_eq(rig.yaw, 0.4, 0.0001)
+	assert_almost_eq(rig.pitch, 0.2, 0.0001)
+	assert_false(rig.mouse_look_enabled)
+
+func test_mouse_look_restores_after_unlock() -> void:
+	rig.set_mouse_look_enabled(false)
+	rig.set_mouse_look_enabled(true)
+	rig.apply_mouse_motion(Vector2(120.0, -60.0))
+	assert_true(rig.mouse_look_enabled)
+	assert_true(not is_zero_approx(rig.yaw))
+	assert_true(not is_zero_approx(rig.pitch))
