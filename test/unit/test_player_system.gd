@@ -142,3 +142,30 @@ func test_reset_clears_state() -> void:
 	assert_eq(system.player_state.health, 100.0)
 	assert_eq(system.player_state.hunger, 0.0)
 	assert_true(_find_event("reset").is_empty() == false)
+
+func test_exhausted_player_decelerates_to_zero_without_moving() -> void:
+	var cmd: MoveCommand = MoveCommand.new()
+	cmd.direction = Vector2.RIGHT
+	cmd.intensity = 1.0
+	system._on_move_command(cmd)
+	var position_before_exhaustion: Vector2 = system.player_state.position
+	var speed_before_exhaustion: float = system.player_state.speed
+	system.player_state.stamina = 0.0
+	system.update(0.01)
+	system._on_move_command(cmd)
+	assert_true(system.player_state.speed < speed_before_exhaustion)
+	assert_eq(system.player_state.position, position_before_exhaustion)
+	assert_true(system.player_state.speed >= 0.0)
+
+func test_dead_player_stops_and_does_not_regenerate_stamina_from_move_command() -> void:
+	var cmd: MoveCommand = MoveCommand.new()
+	cmd.direction = Vector2.RIGHT
+	cmd.intensity = 1.0
+	system.player_state.speed = 3.0
+	system.player_state.stamina = 12.0
+	system.player_state.take_damage(100.0)
+	var position_before_command: Vector2 = system.player_state.position
+	system._on_move_command(cmd)
+	assert_eq(system.player_state.speed, 0.0)
+	assert_eq(system.player_state.stamina, 12.0)
+	assert_eq(system.player_state.position, position_before_command)
