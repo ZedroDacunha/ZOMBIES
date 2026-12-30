@@ -20,6 +20,7 @@ func build(
 	_build_water_tank_and_laundry(root, plan, concrete_material, wood_material)
 
 func _build_boundary_wall_caps_and_piers(root: Node3D, plan: HousePlan, material: StandardMaterial3D) -> void:
+	var pier_index: int = 0
 	for wall: Dictionary in plan.boundary_walls:
 		var x: float = float(wall.get("x", 0.0))
 		var z: float = float(wall.get("z", 0.0))
@@ -53,7 +54,8 @@ func _build_boundary_wall_caps_and_piers(root: Node3D, plan: HousePlan, material
 			else:
 				pillar_position = Vector3(x + width * 0.5, height * 0.5, center)
 				pillar_size = Vector3(0.28, height, 0.28)
-			_add_box(root, "MasonryPier", pillar_size, pillar_position, material)
+			_add_box(root, "MasonryPier_%02d" % pier_index, pillar_size, pillar_position, material)
+			pier_index += 1
 
 func _build_house_plinths(root: Node3D, plan: HousePlan, material: StandardMaterial3D) -> void:
 	for wall: Dictionary in plan.interior_walls:

@@ -304,7 +304,11 @@ func test_mesh_builder_adds_weathered_architectural_details() -> void:
 	var scene: Node3D = HouseMeshBuilder.new().build(plan)
 	add_child(scene)
 	generated_scenes.append(scene)
-	assert_true(scene.find_children("MasonryPier", "MeshInstance3D", true, false).size() >= 8)
+	var masonry_piers: int = 0
+	for child: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		if child.name.begins_with("MasonryPier_"):
+			masonry_piers += 1
+	assert_true(masonry_piers >= 8)
 	var veranda_columns: int = 0
 	for child: Node in scene.find_children("*", "MeshInstance3D", true, false):
 		if child.name.begins_with("VerandaConcreteColumn_"):
