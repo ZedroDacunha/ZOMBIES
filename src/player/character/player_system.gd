@@ -69,7 +69,7 @@ func register_move_handler() -> bool:
 ## aceleração/desaceleração e rotação suaves (movimento natural).
 func _on_move_command(payload: Variant) -> void:
 	var cmd: MoveCommand = payload as MoveCommand
-	if cmd == null:
+	if cmd == null or _simulation_delta <= 0.0:
 		return
 	# Intenção de movimento não significa movimento permitido: jogador morto
 	# ou sem estamina deve desacelerar até parar, nunca acelerar em direção ao alvo.
@@ -110,13 +110,14 @@ func _lerp_angle(from: float, to: float, t: float) -> float:
 ## Atualiza o estado do jogador a cada tick da simulação.
 ## Inclui degradação de fome/sede e eventos correspondentes.
 func update(delta: float) -> void:
-	_simulation_delta = delta
+	var safe_delta: float = maxf(delta, 0.0)
+	_simulation_delta = safe_delta
 	if not player_state.is_alive():
 		return
 	# Degradação de fome e sede
 	var prev_hunger: float = player_state.hunger
 	var prev_thirst: float = player_state.thirst
-	player_state.pass_time(HUNGER_RATE * delta, THIRST_RATE * delta)
+	player_state.pass_time(HUNGER_RATE * safe_delta, THIRST_RATE * safe_delta)
 	# Emite evento se algum nível cruzou um threshold
 	if player_state.hunger >= 50.0 and prev_hunger < 50.0:
 		event_bus.emit(EventBus.Channel.PLAYER, {"type": "hungry"})
