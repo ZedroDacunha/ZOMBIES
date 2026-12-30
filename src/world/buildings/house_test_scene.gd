@@ -204,7 +204,7 @@ func _build_hud() -> void:
 	_health_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_stamina_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 
-func _make_hud_bar(parent: Control, offset: Vector2, fill_color: Color) -> ProgressBar:
+func _make_hud_bar(parent: Node, offset: Vector2, fill_color: Color) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.position = offset
 	bar.size = Vector2(190.0, 10.0)
