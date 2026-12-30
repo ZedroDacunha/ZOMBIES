@@ -16,7 +16,7 @@ var house_state: HouseState
 
 @export var house_seed: int = 42
 @export var building_id: String = "casa_fronteiriça_01"
-@export var player_start: Vector2 = Vector2(6.0, 7.0)
+@export var player_start: Vector2 = Vector2(3.0, 6.0)
 @export var gravity: float = 9.8
 @export var max_speed: float = 5.0
 
@@ -105,6 +105,7 @@ func _setup_systems() -> void:
 	camera_rig.pitch = deg_to_rad(-8.0)
 	camera_rig.camera_position = player_start
 	anti_peek_system = AntiPeekSystem.new()
+	anti_peek_system.occlusion_checker = Callable(self, "_is_visibility_path_clear")
 
 func _build_house() -> void:
 	var descriptor := HouseDescriptor.new()
@@ -305,3 +306,22 @@ func _update_camera_mode() -> void:
 		cam.position = Vector3(camera_rig.shoulder_offset, 0.0, 0.0)
 		player_visual.set_first_person_hidden(false)
 	_apply_camera_rotation()
+
+## Consulta o AntiPeekSystem com posição do personagem e raycast real do mundo.
+func is_entity_visible(entity_position: Vector3) -> bool:
+	if anti_peek_system == null or player_body == null:
+		return false
+	var player_xz := Vector2(player_body.global_position.x, player_body.global_position.z)
+	var entity_xz := Vector2(entity_position.x, entity_position.z)
+	var view_direction := camera_rig.get_forward_direction()
+	var view_angle: float = atan2(view_direction.z, view_direction.x)
+	return anti_peek_system.is_visible(player_xz, view_angle, entity_xz)
+
+func _is_visibility_path_clear(origin: Vector2, target: Vector2) -> bool:
+	if not is_inside_tree() or player_body == null:
+		return true
+	var from_position := Vector3(origin.x, camera_rig.eye_height, origin.y)
+	var to_position := Vector3(target.x, 1.0, target.y)
+	var query := PhysicsRayQueryParameters3D.create(from_position, to_position)
+	query.exclude = [player_body.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
