@@ -84,7 +84,13 @@ func build(plan: HousePlan) -> Node3D:
 
 	return root
 
+## Altura do piso acima do solo (metros). O piso fica acima do chão do
+## terreno para evitar z-fighting com a malha de terreno (Y=0).
+const FLOOR_Y: float = 0.02
+
 ## Constroi os pisos de cada cômodo (BoxMesh plano no chão).
+## O piso é erguido acima do solo (FLOOR_Y) para não conflitar com o
+## terreno (z-fighting). O topo do piso fica em FLOOR_Y + espessura/2.
 func _build_floors(root: Node3D, plan: HousePlan) -> void:
 	for room in plan.rooms:
 		var w: float = room.get("width")
@@ -95,7 +101,7 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(w, 0.02, d)
 		mesh_inst.mesh = box
-		mesh_inst.position = Vector3(x, -0.01, z)
+		mesh_inst.position = Vector3(x, FLOOR_Y, z)
 		mesh_inst.material_override = floor_material
 		root.add_child(mesh_inst)
 
@@ -137,18 +143,43 @@ func _build_wall_box(root: Node3D, wall: Dictionary, plan: HousePlan, mat: Stand
 	root.add_child(body)
 
 ## Constroi o telhado/laje (BoxMesh cobrindo a área construída).
+## A laje veda a casa: slab principal + parapeito (borda) ao redor,
+## sem lacunas entre teto e paredes.
 func _build_roof(root: Node3D, plan: HousePlan) -> void:
 	var roof_h: float = plan.floor_height + 0.1
+	var slab_h: float = 0.1
+	var parapet_h: float = 0.15
+	# Slab principal (vedação horizontal).
 	var mesh_inst := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(plan.lot_width, 0.1, plan.lot_depth)
+	box.size = Vector3(plan.lot_width, slab_h, plan.lot_depth)
 	mesh_inst.mesh = box
 	mesh_inst.position = Vector3(plan.lot_width / 2.0, roof_h, plan.lot_depth / 2.0)
 	mesh_inst.material_override = roof_material
 	root.add_child(mesh_inst)
+	# Parapeito: bordas verticais ao redor do perímetro (vedação).
+	var pw: float = plan.lot_width
+	var pd: float = plan.lot_depth
+	var pw_t: float = 0.08
+	# Borda frontal (eixo X) e posterior.
+	for sign in [-1, 1]:
+		for side in [0, 1]:
+			var edge := MeshInstance3D.new()
+			var ebox := BoxMesh.new()
+			if side == 0:
+				ebox.size = Vector3(pw, parapet_h, pw_t)
+				edge.position = Vector3(pw / 2.0, roof_h + slab_h / 2.0 + parapet_h / 2.0, sign * (pd / 2.0 - pw_t / 2.0))
+			else:
+				ebox.size = Vector3(pw_t, parapet_h, pd)
+				edge.position = Vector3(sign * (pw / 2.0 - pw_t / 2.0), roof_h + slab_h / 2.0 + parapet_h / 2.0, pd / 2.0)
+			edge.mesh = ebox
+			edge.material_override = roof_material
+			root.add_child(edge)
 
 ## Constroi portas como elementos interativos (corpo + colisão).
 ## Cada porta é um Node3D independente com pivot lateral para dobradiça.
+## A estrutura fixa da abertura (verga acima + batentes laterais) é
+## adicionada como casca estática no root, para compor a fachada.
 func _build_doors(root: Node3D, plan: HousePlan) -> void:
 	for door in plan.doors:
 		var w: float = door.get("width")
@@ -183,7 +214,42 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		door_node.add_child(body)
 		root.add_child(door_node)
 
+		# Fachada: verga (viga acima) + batentes (guias laterais) fixos.
+		_build_door_frame(root, door, w, h, x, z, axis)
+
+## Constrói a estrutura fixa da abertura de porta: verga (acima) +
+## batentes (laterais). Todos em wall_material, como casca estática.
+## axis: 0 = abertura no eixo X (porta em parede paralela ao eixo Z),
+##       1 = abertura no eixo Z (porta em parede paralela ao eixo X).
+func _build_door_frame(root: Node3D, door: Dictionary, w: float, h: float, x: float, z: float, axis: int) -> void:
+	var t: float = 0.08  # espessura da estrutura de fachada
+	var verga_h: float = 0.15  # altura da verga
+	# Verga: viga horizontal acima da porta.
+	var verga := MeshInstance3D.new()
+	var vbox := BoxMesh.new()
+	vbox.size = Vector3(w + t * 2.0, verga_h, t)
+	verga.mesh = vbox
+	verga.material_override = wall_material
+	if axis == 1:
+		verga.position = Vector3(x, h + verga_h / 2.0, z)
+	else:
+		verga.position = Vector3(x, h + verga_h / 2.0, z)
+	root.add_child(verga)
+	# Batentes: guias laterais verticais nas duas bordas da abertura.
+	for sign in [-1, 1]:
+		var batente := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(t, h, t)
+		batente.mesh = bbox
+		batente.material_override = wall_material
+		if axis == 1:
+			batente.position = Vector3(x, h / 2.0, z + sign * (w / 2.0 + t / 2.0))
+		else:
+			batente.position = Vector3(x + sign * (w / 2.0 + t / 2.0), h / 2.0, z)
+		root.add_child(batente)
+
 ## Constroi janelas (estrutura + vidro quebrável).
+## A estrutura fixa da abertura (verga + batentes) compoe a fachada.
 func _build_windows(root: Node3D, plan: HousePlan) -> void:
 	for win in plan.windows:
 		var w: float = win.get("width")
@@ -212,6 +278,32 @@ func _build_windows(root: Node3D, plan: HousePlan) -> void:
 		win_node.add_child(frame)
 
 		root.add_child(win_node)
+
+		# Fachada: verga + batentes fixos da abertura da janela.
+		_build_window_frame(root, w, h, x, z)
+
+## Constrói a estrutura fixa da abertura de janela: verga (acima) +
+## batentes (laterais), em wall_material, como casca estática.
+func _build_window_frame(root: Node3D, w: float, h: float, x: float, z: float) -> void:
+	var t: float = 0.06
+	var verga_h: float = 0.12
+	# Verga acima da janela.
+	var verga := MeshInstance3D.new()
+	var vbox := BoxMesh.new()
+	vbox.size = Vector3(w + t * 2.0, verga_h, t)
+	verga.mesh = vbox
+	verga.material_override = wall_material
+	verga.position = Vector3(x, h + verga_h / 2.0, z)
+	root.add_child(verga)
+	# Batentes laterais.
+	for sign in [-1, 1]:
+		var batente := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(t, h, t)
+		batente.mesh = bbox
+		batente.material_override = wall_material
+		batente.position = Vector3(x + sign * (w / 2.0 + t / 2.0), h / 2.0, z)
+		root.add_child(batente)
 
 ## Constroi elementos interativos (portão, guarda-corpo, interruptores).
 func _build_interactive_elements(root: Node3D, plan: HousePlan) -> void:
