@@ -198,3 +198,19 @@ func test_move_command_does_not_rotate_camera_rig() -> void:
 	scene._command_bus.dispatch("move", command)
 	assert_almost_eq(scene.camera_rig.yaw, yaw_before, 0.0001)
 	assert_almost_eq(scene.camera_rig.pitch, pitch_before, 0.0001)
+
+func test_visual_boots_touch_ground_at_y_zero() -> void:
+	var left_boot := scene.player_visual.get_node("LeftLeg/Boot") as MeshInstance3D
+	var right_boot := scene.player_visual.get_node("RightLeg/Boot") as MeshInstance3D
+	var left_box := left_boot.mesh as BoxMesh
+	var right_box := right_boot.mesh as BoxMesh
+	var left_bottom: float = scene.player_visual.left_leg.position.y + left_boot.position.y - left_box.size.y * 0.5
+	var right_bottom: float = scene.player_visual.right_leg.position.y + right_boot.position.y - right_box.size.y * 0.5
+	assert_almost_eq(left_bottom, 0.0, 0.001)
+	assert_almost_eq(right_bottom, 0.0, 0.001)
+
+func test_first_person_camera_reaches_real_eye_height() -> void:
+	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
+	scene._update_camera_mode()
+	scene._update_camera_follow(1.0)
+	assert_almost_eq(scene.camera_pivot.global_position.y, scene.player_body.global_position.y + 1.68, 0.001)
