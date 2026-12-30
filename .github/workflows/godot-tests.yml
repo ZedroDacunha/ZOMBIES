@@ -21,6 +21,16 @@ jobs:
         run: |
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path . 2>&1
 
+      - name: Run main scene smoke test
+        run: |
+          set -euo pipefail
+          LOG="$(mktemp)"
+          ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --quit-after 3 2>&1 | tee "$LOG"
+          if grep -Eiq 'SCRIPT ERROR|Parse Error|Invalid access to property|Nonexistent function' "$LOG"; then
+            echo "Erro ao iniciar a cena principal."
+            exit 1
+          fi
+
       - name: Run GUT tests
         run: |
           set -o pipefail
