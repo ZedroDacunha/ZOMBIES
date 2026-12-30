@@ -37,20 +37,25 @@ jobs:
             exit 1
           fi
 
-      - name: Commit smoke test log
+      - name: Commit failure logs
         if: failure()
         run: |
           set -euo pipefail
           git config user.name "ci"
           git config user.email "ci@example.com"
-          git add smoke-test.log
-          git commit -m "ci(smoke): log de diagnóstico"
-          git push origin HEAD:refs/heads/ci-smoke-logs
+          if [ -f smoke-test.log ]; then git add smoke-test.log; fi
+          if [ -f gut-test.log ]; then git add gut-test.log; fi
+          if git diff --cached --quiet; then
+            echo "Nenhum log para commitar."
+          else
+            git commit -m "ci(diag): logs de diagnóstico de falha"
+            git push origin HEAD:refs/heads/ci-smoke-logs
+          fi
 
       - name: Run GUT tests
         run: |
           set -euo pipefail
-          LOG="$(mktemp)"
+          LOG="gut-test.log"
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
             -s res://addons/gut/gut_cmdln.gd \
             -gdir=res://test \
