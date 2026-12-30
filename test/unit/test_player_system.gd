@@ -214,3 +214,17 @@ func test_negative_simulation_delta_does_not_reverse_movement_or_drain_stamina()
 	assert_eq(system.player_state.hunger, 20.0)
 	assert_eq(system.player_state.thirst, 30.0)
 	assert_true(_find_event("moved").is_empty())
+
+func test_zero_direction_move_command_is_ignored_without_stamina_cost() -> void:
+	system.player_state.position = Vector2(2.0, 3.0)
+	system.player_state.speed = 1.5
+	system.player_state.stamina = 50.0
+	system._simulation_delta = 1.0
+	var cmd := MoveCommand.new()
+	cmd.direction = Vector2.ZERO
+	cmd.intensity = 1.0
+	system._on_move_command(cmd)
+	assert_eq(system.player_state.position, Vector2(2.0, 3.0))
+	assert_eq(system.player_state.speed, 1.5)
+	assert_eq(system.player_state.stamina, 50.0)
+	assert_true(_find_event("moved").is_empty())
