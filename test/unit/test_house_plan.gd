@@ -324,3 +324,51 @@ func test_surface_factory_creates_pbr_maps() -> void:
 	assert_not_null(material.roughness_texture)
 	assert_true(material.normal_enabled)
 	assert_not_null(material.normal_texture)
+
+
+func test_roof_tiles_face_outward_on_both_slopes() -> void:
+	var roof_builder := HouseRoofBuilder.new()
+	var pitch: float = deg_to_rad(18.0)
+	var left_normal: Vector3 = (roof_builder._tile_surface_basis(pitch, true) * Vector3.FORWARD).normalized()
+	var right_normal: Vector3 = (roof_builder._tile_surface_basis(pitch, false) * Vector3.FORWARD).normalized()
+	var expected_left := Vector3(-sin(pitch), cos(pitch), 0.0)
+	var expected_right := Vector3(sin(pitch), cos(pitch), 0.0)
+	assert_true(left_normal.dot(expected_left) > 0.999)
+	assert_true(right_normal.dot(expected_right) > 0.999)
+
+func test_mesh_builder_closes_roof_ridge() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	assert_not_null(scene.get_node_or_null("RoofRidgeClosure"))
+
+
+func test_front_entrance_does_not_open_into_room_partition() -> void:
+	var plan: HousePlan = _build_terrea()
+	var entrance: Dictionary
+	for door: Dictionary in plan.doors:
+		if str(door.get("type", "")) == "entrance":
+			entrance = door
+			break
+	assert_false(entrance.is_empty())
+	for wall: Dictionary in plan.interior_walls:
+		if str(wall.get("type", "")) == "partition" and int(wall.get("axis", -1)) == 1:
+			var partition_x: float = float(wall.get("x", 0.0)) + float(wall.get("width", 0.0)) * 0.5
+			assert_true(absf(float(entrance.get("x", 0.0)) - partition_x) > 0.60)
+
+func test_front_window_has_a_masonry_pier_between_it_and_entrance() -> void:
+	var plan: HousePlan = _build_terrea()
+	var entrance: Dictionary
+	var front_window: Dictionary
+	for door: Dictionary in plan.doors:
+		if str(door.get("type", "")) == "entrance":
+			entrance = door
+	for window: Dictionary in plan.windows:
+		if str(window.get("wall_side", "")) == "front":
+			front_window = window
+	assert_false(entrance.is_empty())
+	assert_false(front_window.is_empty())
+	var window_end: float = float(front_window.get("x", 0.0)) + float(front_window.get("width", 0.0)) * 0.5
+	var door_start: float = float(entrance.get("x", 0.0)) - float(entrance.get("width", 0.0)) * 0.5
+	assert_true(door_start - window_end >= 0.30)

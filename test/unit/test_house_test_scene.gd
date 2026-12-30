@@ -203,7 +203,7 @@ func test_main_door_is_interactable_and_toggles_hinge() -> void:
 	assert_not_null(main_door)
 	assert_true(main_door.toggle())
 	assert_true(main_door.is_open)
-	assert_true(main_door.rotation.y > 0.0)
+	assert_true(main_door.rotation.y < 0.0)
 	assert_true(main_door.toggle())
 	assert_false(main_door.is_open)
 	assert_almost_eq(main_door.rotation.y, 0.0, 0.001)
@@ -514,3 +514,82 @@ func test_house_scene_unload_reload_preserves_open_door() -> void:
 	assert_not_null(restored)
 	assert_true(restored.is_open)
 
+
+
+func test_entry_ramp_and_threshold_form_a_walkable_route() -> void:
+	var ramp := scene.house_node.get_node("VerandaAccessRamp") as MeshInstance3D
+	var walkway := scene.house_node.get_node("FrontWalkway") as MeshInstance3D
+	var threshold := scene.house_node.get_node("EntryThreshold") as MeshInstance3D
+	assert_not_null(ramp)
+	assert_not_null(walkway)
+	assert_not_null(threshold)
+	assert_almost_eq(walkway.position.z, -1.10, 0.001)
+	assert_almost_eq(ramp.position.z, 0.10, 0.001)
+	assert_true(ramp.rotation.x < 0.0)
+	assert_almost_eq(threshold.position.z, 3.20, 0.001)
+	assert_almost_eq(threshold.position.x, 4.20, 0.001)
+	assert_not_null(scene.house_node.get_node_or_null("EntryThresholdCollision"))
+
+func test_front_door_is_lifted_to_the_finished_floor() -> void:
+	var doors: Array[Node] = scene.house_node.find_children("*", "Node3D", true, false)
+	var entrance: ProceduralDoor
+	for candidate: Node in doors:
+		if candidate is ProceduralDoor and (candidate as ProceduralDoor).get_interaction_position().z < 4.0:
+			entrance = candidate as ProceduralDoor
+			break
+	assert_not_null(entrance)
+	assert_almost_eq(entrance.position.y, 0.14, 0.001)
+	assert_true(entrance.set_open(true))
+	assert_true(entrance.rotation.y < 0.0)
+
+func test_player_can_walk_from_front_ramp_through_open_house_door() -> void:
+	var gate: ProceduralGate
+	var entrance: ProceduralDoor
+	for candidate: Node in scene.house_node.find_children("*", "Node3D", true, false):
+		if candidate is ProceduralGate:
+			gate = candidate as ProceduralGate
+		elif candidate is ProceduralDoor:
+			var door := candidate as ProceduralDoor
+			if door.get_interaction_position().z < 4.0:
+				entrance = door
+	assert_not_null(gate)
+	assert_not_null(entrance)
+	assert_true(gate.set_open(true))
+	assert_true(entrance.set_open(true))
+
+	# Rua -> rampa -> varanda -> soleira -> sala, usando a física real do personagem.
+	scene.set_physics_process(false)
+	scene.player_body.global_position = Vector3(6.0, 0.0, -0.80)
+	scene.player_body.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	for frame_index: int in 45:
+		if not scene.player_body.is_on_floor():
+			scene.player_body.velocity.y -= scene.gravity / 60.0
+		else:
+			scene.player_body.velocity.y = 0.0
+		scene.player_body.velocity.x = 0.0
+		scene.player_body.velocity.z = 2.0
+		scene.player_body.move_and_slide()
+		await get_tree().physics_frame
+	for frame_index: int in 54:
+		if not scene.player_body.is_on_floor():
+			scene.player_body.velocity.y -= scene.gravity / 60.0
+		else:
+			scene.player_body.velocity.y = 0.0
+		scene.player_body.velocity.x = -2.0
+		scene.player_body.velocity.z = 0.0
+		scene.player_body.move_and_slide()
+		await get_tree().physics_frame
+	for frame_index: int in 105:
+		if not scene.player_body.is_on_floor():
+			scene.player_body.velocity.y -= scene.gravity / 60.0
+		else:
+			scene.player_body.velocity.y = 0.0
+		scene.player_body.velocity.x = 0.0
+		scene.player_body.velocity.z = 2.0
+		scene.player_body.move_and_slide()
+		await get_tree().physics_frame
+	scene.set_physics_process(true)
+	assert_true(scene.player_body.global_position.x > 3.90)
+	assert_true(scene.player_body.global_position.x < 4.50)
+	assert_true(scene.player_body.global_position.z > 3.70)
