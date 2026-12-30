@@ -86,7 +86,7 @@ static func create_surface(seed: int, kind: int) -> StandardMaterial3D:
 					color = color * (0.88 + detail * 0.22)
 					roughness_value = 0.98
 				SurfaceKind.CERAMIC:
-					var grout: float = 1.0 - smoothstep(0.02, 0.08, absf(fract(float(x) / 32.0) - 0.5))
+					var grout: float = 1.0 - smoothstep(0.02, 0.08, absf(fposmod(float(x) / 32.0, 1.0) - 0.5))
 					color = color * (0.91 + detail * 0.13)
 					color = color.lerp(Color(0.31, 0.27, 0.23, 1.0), grout * 0.13)
 					roughness_value = 0.67 + low * 0.12
