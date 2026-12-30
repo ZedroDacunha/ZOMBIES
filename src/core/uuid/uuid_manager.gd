@@ -50,11 +50,11 @@ func _format_uuid(bytes: PackedByteArray) -> String:
 	for b in bytes:
 		hex_chars.append(_byte_to_hex(b))
 	return "%s-%s-%s-%s-%s" % [
-		hex_chars.slice(0, 4).join(""),
-		hex_chars.slice(4, 8).join(""),
-		hex_chars.slice(8, 12).join(""),
-		hex_chars.slice(12, 16).join(""),
-		hex_chars.slice(16, 20).join(""),
+		"".join(hex_chars.slice(0, 4)),
+		"".join(hex_chars.slice(4, 8)),
+		"".join(hex_chars.slice(8, 12)),
+		"".join(hex_chars.slice(12, 16)),
+		"".join(hex_chars.slice(16, 20)),
 	]
 
 ## Converte um byte para dois caracteres hex.
