@@ -147,6 +147,7 @@ func _build_camera() -> void:
 	camera_pivot = Node3D.new()
 	camera_pivot.name = "CameraPivot"
 	add_child(camera_pivot)
+	camera_pivot.global_position = player_body.global_position + Vector3(0.0, camera_rig.third_person_height, 0.0)
 
 	spring_arm = SpringArm3D.new()
 	spring_arm.name = "CameraCollisionArm"
