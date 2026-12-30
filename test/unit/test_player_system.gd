@@ -177,3 +177,40 @@ func test_reset_clears_state() -> void:
 	assert_eq(system.player_state.health, 100.0)
 	assert_eq(system.player_state.hunger, 0.0)
 	assert_true(_find_event("reset").is_empty() == false)
+
+func test_negative_food_and_water_values_do_not_increase_vitals() -> void:
+	system.player_state.hunger = 40.0
+	system.player_state.thirst = 55.0
+	assert_eq(system.eat(-25.0), 40.0)
+	assert_eq(system.drink(-35.0), 55.0)
+
+func test_pass_time_clamps_negative_rates_and_existing_vital_bounds() -> void:
+	var state := PlayerState.new()
+	state.hunger = 10.0
+	state.thirst = 20.0
+	state.pass_time(-5.0, -8.0)
+	assert_eq(state.hunger, 10.0)
+	assert_eq(state.thirst, 20.0)
+	state.hunger = 120.0
+	state.thirst = -10.0
+	state.pass_time(0.0, 0.0)
+	assert_eq(state.hunger, 100.0)
+	assert_eq(state.thirst, 0.0)
+
+func test_negative_simulation_delta_does_not_reverse_movement_or_drain_stamina() -> void:
+	system.player_state.position = Vector2(3.0, 4.0)
+	system.player_state.speed = 2.0
+	system.player_state.stamina = 50.0
+	system.player_state.hunger = 20.0
+	system.player_state.thirst = 30.0
+	system.update(-1.0)
+	var cmd := MoveCommand.new()
+	cmd.direction = Vector2.RIGHT
+	cmd.intensity = 1.0
+	system._on_move_command(cmd)
+	assert_eq(system.player_state.position, Vector2(3.0, 4.0))
+	assert_eq(system.player_state.speed, 2.0)
+	assert_eq(system.player_state.stamina, 50.0)
+	assert_eq(system.player_state.hunger, 20.0)
+	assert_eq(system.player_state.thirst, 30.0)
+	assert_true(_find_event("moved").is_empty())
