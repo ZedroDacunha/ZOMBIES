@@ -616,3 +616,11 @@ func test_player_can_walk_from_front_ramp_through_open_house_door() -> void:
 	assert_true(final_position.x > 3.90, "Jogador saiu da faixa lateral do vão: %s" % final_position)
 	assert_true(final_position.x < 4.50, "Jogador saiu da faixa lateral do vão: %s" % final_position)
 	assert_true(final_position.z > 3.70, "Jogador ficou bloqueado antes de entrar: %s" % final_position)
+
+func test_hud_icons_use_clear_glyphs_and_consistent_size() -> void:
+	assert_eq(scene.hud_view.health_icon.glyph, HudIcon.Glyph.HEALTH)
+	assert_eq(scene.hud_view.stamina_icon.glyph, HudIcon.Glyph.STAMINA)
+	assert_eq(scene.hud_view.backpack_icon.glyph, HudIcon.Glyph.BACKPACK)
+	assert_eq(scene.hud_view.health_icon.custom_minimum_size, Vector2(18.0, 18.0))
+	assert_eq(scene.hud_view.stamina_icon.custom_minimum_size, Vector2(18.0, 18.0))
+	assert_eq(scene.hud_view.backpack_icon.custom_minimum_size, Vector2(18.0, 18.0))
