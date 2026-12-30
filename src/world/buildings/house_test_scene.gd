@@ -324,7 +324,9 @@ func _world_move_direction(local_dir: Vector2) -> Vector2:
 func _apply_mouse_motion(rel: Vector2) -> void:
 	yaw -= rel.x * MOUSE_SENSITIVITY
 	pitch -= rel.y * MOUSE_SENSITIVITY
-	var limit: float = MAX_PITCH_THIRD if camera_rig.is_third_person() else MAX_PITCH_FIRST
+	var limit: float = MAX_PITCH_FIRST
+	if camera_rig.is_third_person():
+		limit = MAX_PITCH_THIRD
 	pitch = clampf(pitch, -limit, limit)
 
 ## Alterna a câmera entre 1ª e 3ª pessoa (acionado pela tecla C).

@@ -24,12 +24,23 @@ jobs:
       - name: Run main scene smoke test
         run: |
           set -euo pipefail
-          LOG="$(mktemp)"
+          LOG="smoke-test.log"
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --quit-after 3 2>&1 | tee "$LOG"
           if grep -Eiq 'SCRIPT ERROR|Parse Error|Invalid access to property|Nonexistent function' "$LOG"; then
             echo "Erro ao iniciar a cena principal."
+            echo "=== LOG DO SMOKE TEST (para diagnóstico) ==="
+            cat "$LOG"
             exit 1
           fi
+
+      - name: Upload smoke test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-log
+          path: smoke-test.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Run GUT tests
         run: |
