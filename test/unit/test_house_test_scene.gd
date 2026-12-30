@@ -110,17 +110,17 @@ func test_camera_toggle_works() -> void:
 
 func test_process_updates_camera_position() -> void:
 	# Simula um tick de process — a câmera deve se atualizar
-	scene._process(0.016)
+	scene._physics_process(0.016)
 	# A câmera deve ter uma posição válida (não zero se 3ª pessoa)
 	assert_false(scene.cam.position == Vector3.ZERO)
 
 func test_process_with_no_movement_keeps_player_alive() -> void:
-	scene._process(0.016)
+	scene._physics_process(0.016)
 	assert_true(scene.player_system.player_state.is_alive())
 
 func test_camera_third_person_positioned_behind_player() -> void:
 	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
-	scene._process(0.1)
+	scene._physics_process(0.1)
 	# Em 3ª pessoa, a câmera deve estar atrás do jogador (rot=0 → costas em -X).
 	var cam_z: float = scene.cam.global_position.z
 	var player_z: float = scene.player_body.global_position.z
