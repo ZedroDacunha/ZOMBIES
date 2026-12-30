@@ -96,7 +96,7 @@ func is_broken(element_key: String) -> bool:
 ## Retorna OK se salvou com sucesso, erro caso contrário.
 func save() -> Error:
 	if chunk_persistence == null:
-		return ERR_UNINITIALIZED
+		return ERR_UNCONFIGURED
 	if chunk_id.is_empty():
 		return ERR_INVALID_PARAMETER
 	var state := ChunkState.new()
