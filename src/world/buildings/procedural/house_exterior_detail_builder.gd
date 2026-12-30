@@ -99,11 +99,14 @@ func _build_veranda(root: Node3D, plan: HousePlan, concrete: StandardMaterial3D,
 	beam.material_override = concrete
 	root.add_child(beam)
 
-	for x_position: float in [0.70, plan.lot_width - 0.70]:
-		for z_position: float in [0.65, 2.65]:
-			_add_box_with_collision(root, "VerandaColumnBase", Vector3(0.30, 0.12, 0.30), Vector3(x_position, 0.20, z_position), concrete)
-			_add_box_with_collision(root, "VerandaConcreteColumn", Vector3(0.20, 2.42, 0.20), Vector3(x_position, 1.47, z_position), concrete)
-			_add_box(root, "VerandaColumnCapital", Vector3(0.28, 0.12, 0.28), Vector3(x_position, 2.73, z_position), concrete)
+	for x_index: int in 2:
+		var x_position: float = 0.70 if x_index == 0 else plan.lot_width - 0.70
+		for z_index: int in 2:
+			var z_position: float = 0.65 if z_index == 0 else 2.65
+			var suffix: String = "%d_%d" % [x_index, z_index]
+			_add_box_with_collision(root, "VerandaColumnBase_%s" % suffix, Vector3(0.30, 0.12, 0.30), Vector3(x_position, 0.20, z_position), concrete)
+			_add_box_with_collision(root, "VerandaConcreteColumn_%s" % suffix, Vector3(0.20, 2.42, 0.20), Vector3(x_position, 1.47, z_position), concrete)
+			_add_box(root, "VerandaColumnCapital_%s" % suffix, Vector3(0.28, 0.12, 0.28), Vector3(x_position, 2.73, z_position), concrete)
 
 	for x_position: float in [2.0, 4.0, 6.0, 8.0, 10.0]:
 		_add_box(root, "VerandaTimberRafter", Vector3(0.08, 0.13, 2.20), Vector3(x_position, 2.68, 1.55), wood)
