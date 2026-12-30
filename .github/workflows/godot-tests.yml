@@ -64,5 +64,5 @@ jobs:
             echo "Nenhum log para commitar."
           else
             git commit -m "ci(diag): logs de diagnóstico de falha"
-            git push origin HEAD:refs/heads/ci-smoke-logs
+            git push --force origin HEAD:refs/heads/ci-smoke-logs
           fi
