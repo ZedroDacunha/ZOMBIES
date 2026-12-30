@@ -99,4 +99,5 @@ func animate(delta: float, planar_speed: float, max_speed: float) -> void:
 	left_arm.rotation.x = -swing * 0.72
 	right_arm.rotation.x = swing * 0.72
 	rotation.z = sin(walk_phase * 0.5) * 0.025 * speed_ratio
-	position.y = sin(walk_phase * 2.0) * 0.018 * speed_ratio
+	var idle_breath: float = sin(walk_phase * 1.8) * 0.004 * (1.0 - speed_ratio)
+	position.y = sin(walk_phase * 2.0) * 0.018 * speed_ratio + idle_breath
