@@ -278,15 +278,15 @@ func _physics_process(delta: float) -> void:
 	player_system.player_state.position = Vector2(player_body.position.x, player_body.position.z)
 	player_visual.rotation.y = camera_rig.yaw
 	player_visual.animate(delta, Vector2(player_body.velocity.x, player_body.velocity.z).length(), max_speed)
-	_update_camera_follow()
+	_update_camera_follow(delta)
 	if _health_bar != null:
 		_health_bar.value = player_system.player_state.health
 		_stamina_bar.value = player_system.player_state.stamina
 
-func _update_camera_follow() -> void:
+func _update_camera_follow(delta: float) -> void:
 	var target_height: float = camera_rig.eye_height if camera_rig.is_first_person() else camera_rig.third_person_height
 	var target := player_body.global_position + Vector3(0.0, target_height, 0.0)
-	var weight: float = 1.0 - exp(-camera_rig.transition_speed * get_physics_process_delta_time())
+	var weight: float = 1.0 - exp(-camera_rig.transition_speed * delta)
 	camera_pivot.global_position = camera_pivot.global_position.lerp(target, weight)
 	_apply_camera_rotation()
 
