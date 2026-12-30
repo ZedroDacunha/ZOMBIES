@@ -541,10 +541,12 @@ func test_entry_ramp_and_threshold_form_a_walkable_route() -> void:
 	assert_almost_eq(threshold_box.size.y, 0.022, 0.001)
 	assert_almost_eq(threshold_box.size.z, 0.50, 0.001)
 	var base_box := threshold_base.mesh as BoxMesh
-	assert_almost_eq(base_box.size.y, 0.184, 0.001)
+	assert_almost_eq(base_box.size.y, 0.234, 0.001)
+	assert_almost_eq(threshold_base.position.y, 0.017, 0.001)
 	assert_almost_eq(base_box.size.z, 0.30, 0.001)
 	var base_shape := base_collision.get_child(0) as CollisionShape3D
-	assert_almost_eq((base_shape.shape as BoxShape3D).size.y, 0.19, 0.001)
+	assert_almost_eq((base_shape.shape as BoxShape3D).size.y, 0.24, 0.001)
+	assert_almost_eq(base_collision.position.y, 0.02, 0.001)
 	assert_almost_eq((base_shape.shape as BoxShape3D).size.z, 0.30, 0.001)
 	assert_almost_eq(threshold.position.x, 4.20, 0.001)
 
