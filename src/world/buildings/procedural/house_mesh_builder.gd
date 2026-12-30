@@ -141,6 +141,7 @@ func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) 
 	var thickness: float = float(wall.get("depth", 0.2)) if horizontal else float(wall.get("width", 0.2))
 	var height: float = float(wall.get("height", plan.floor_height))
 	var openings: Array[Dictionary] = []
+	var door_floor_offset: float = _door_floor_offset(plan)
 
 	for door in plan.doors:
 		if int(door.get("axis", -1)) != axis:
@@ -149,7 +150,7 @@ func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) 
 		if absf(coordinate - wall_position) > thickness + 0.08:
 			continue
 		var center: float = float(door.get("x", 0.0)) if horizontal else float(door.get("z", 0.0))
-		openings.append({"start": center - float(door.get("width", 0.9)) * 0.5, "end": center + float(door.get("width", 0.9)) * 0.5, "bottom": 0.0, "top": float(door.get("height", 2.1)), "kind": "door"})
+		openings.append({"start": center - float(door.get("width", 0.9)) * 0.5, "end": center + float(door.get("width", 0.9)) * 0.5, "bottom": 0.0, "top": float(door.get("height", 2.1)) + door_floor_offset, "kind": "door"})
 	for window in plan.windows:
 		if int(window.get("axis", -1)) != axis:
 			continue
@@ -213,7 +214,11 @@ func _add_box_with_collision(root: Node3D, size: Vector3, position: Vector3, mat
 
 
 
+func _door_floor_offset(plan: HousePlan) -> float:
+	return 0.14 if plan.typology == HousePlan.Typology.CASA_TERREA else 0.0
+
 func _build_doors(root: Node3D, plan: HousePlan) -> void:
+	var door_floor_offset: float = _door_floor_offset(plan)
 	for door in plan.doors:
 		var width: float = float(door.get("width", 0.9))
 		var height: float = float(door.get("height", 2.1))
@@ -224,6 +229,8 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		pivot.persistent_uuid = str(door.get("uuid", ""))
 		pivot.set_locked(false)
 		pivot.set_open(false)
+		if str(door.get("type", "")) == "entrance":
+			pivot.open_angle_degrees = -95.0
 		pivot.interaction_offset = (
 			Vector3(width * 0.5, height * 0.5, 0.0)
 			if axis == 0
@@ -233,6 +240,9 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 			pivot.position = Vector3(float(door.get("x", 0.0)) - width * 0.5, 0.0, float(door.get("z", 0.0)))
 		else:
 			pivot.position = Vector3(float(door.get("x", 0.0)), 0.0, float(door.get("z", 0.0)) - width * 0.5)
+		# Aplica a elevação depois de definir X/Z; caso contrário o Vector3 acima
+		# sobrescreve o deslocamento e deixa a folha enterrada no piso acabado.
+		pivot.position.y = door_floor_offset
 		var leaf := MeshInstance3D.new()
 		leaf.name = "DoorLeaf"
 		var box := BoxMesh.new()
@@ -242,6 +252,7 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		leaf.position = Vector3(width * 0.5, height * 0.5, 0.0) if axis == 0 else Vector3(0.0, height * 0.5, width * 0.5)
 		pivot.add_child(leaf)
 		var frame := _make_door_frame(width, height, axis)
+		frame.position.y = door_floor_offset
 		pivot.add_child(frame)
 		var body := StaticBody3D.new()
 		var shape := BoxShape3D.new()
@@ -270,7 +281,7 @@ func _make_door_frame(width: float, height: float, axis: int) -> Node3D:
 	lintel_box.size = Vector3(width + 0.07, 0.08, 0.10) if horizontal else Vector3(0.10, 0.08, width + 0.07)
 	lintel.mesh = lintel_box
 	lintel.material_override = concrete_material
-	lintel.position.y = height + 0.04
+	lintel.position.y = height - 0.04
 	frame.add_child(lintel)
 	return frame
 

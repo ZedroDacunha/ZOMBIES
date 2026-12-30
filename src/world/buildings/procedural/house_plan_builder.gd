@@ -84,12 +84,12 @@ func _build_casa_terrea_layout(plan: HousePlan, lot_width: float, lot_depth: flo
 	_add_wall(plan, 6.0, 8.2 - inner / 2.0, house_right - 6.0, inner, 0, h, "partition")
 	_add_wall(plan, 8.7 - inner / 2.0, 8.2, inner, 2.4, 1, h, "partition")
 
-	_add_door(plan, "entrada_principal", 6.0, house_front, 0.90, 2.10, "entrance", null, null, 0)
+	_add_door(plan, "entrada_principal", 4.2, house_front, 0.90, 2.10, "entrance", null, null, 0)
 	_add_door(plan, "sala_cozinha", 6.0, 5.6, 0.90, 2.10, "interior", 1, 2, 1)
 	_add_door(plan, "cozinha_banheiro", 7.6, 8.2, 0.80, 2.10, "interior", 2, 3, 0)
 	_add_door(plan, "quarto_area", 8.7, 9.4, 0.90, 2.10, "interior", 4, 5, 1)
 
-	_add_window(plan, "sala_frontal", 3.0, house_front, 1.2, 1.2, "front", 1, 0)
+	_add_window(plan, "sala_frontal", 2.7, house_front, 1.2, 1.2, "front", 1, 0)
 	_add_window(plan, "cozinha_lateral", house_right - t, 5.5, 1.0, 1.2, "right", 2, 1)
 	_add_window(plan, "quarto_posterior", 3.0, house_back - t, 1.2, 1.2, "back", 4, 0)
 

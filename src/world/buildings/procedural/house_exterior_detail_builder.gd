@@ -143,16 +143,46 @@ func _build_facade_fixtures(root: Node3D, plan: HousePlan, metal: StandardMateri
 		_add_box(root, "BathroomVentSlat", Vector3(0.055, 0.025, 0.40), Vector3(plan.lot_width - 0.04, 2.06 + float(slat) * 0.08, 9.15), metal)
 
 func _build_entry_approach(root: Node3D, concrete: StandardMaterial3D) -> void:
-	_add_box_with_collision(root, "FrontWalkway", Vector3(2.60, 0.08, 2.20), Vector3(6.0, 0.0, 1.10), concrete)
+	# A calçada termina do lado de fora do muro frontal, no mesmo nível do terreno.
+	_add_box_with_collision(root, "FrontWalkway", Vector3(2.60, 0.08, 2.60), Vector3(6.0, 0.0, -1.10), concrete)
 	var joint_material := StandardMaterial3D.new()
 	joint_material.albedo_color = Color(0.25, 0.25, 0.23, 1.0)
 	joint_material.roughness = 1.0
-	for z_position: float in [0.55, 1.10, 1.65]:
+	for z_position: float in [-1.85, -1.10, -0.35]:
 		_add_box(root, "WalkwayExpansionJoint", Vector3(2.60, 0.006, 0.012), Vector3(6.0, 0.044, z_position), joint_material)
 	for x_position: float in [4.70, 7.30]:
-		_add_box_with_collision(root, "WalkwayCurb", Vector3(0.10, 0.10, 2.20), Vector3(x_position, 0.05, 1.10), concrete)
+		_add_box_with_collision(root, "WalkwayCurb", Vector3(0.10, 0.10, 2.60), Vector3(x_position, 0.05, -1.10), concrete)
+
+	# Rampa começa no passeio (Y=0.04) e termina nivelada com a varanda (Y=0.14).
 	var ramp_angle: float = -atan(0.10 / 0.80)
-	_add_rotated_box_with_collision(root, "VerandaAccessRamp", Vector3(1.80, 0.04, 0.80), Vector3(6.0, 0.09, 2.68), Vector3(ramp_angle, 0.0, 0.0), concrete)
+	_add_rotated_box_with_collision(
+		root,
+		"VerandaAccessRamp",
+		Vector3(1.80, 0.04, 0.80),
+		Vector3(6.0, 0.07, 0.10),
+		Vector3(ramp_angle, 0.0, 0.0),
+		concrete
+	)
+
+	# Soleira contínua: cobre o intervalo de 30 cm entre a varanda e a fachada.
+	var threshold := MeshInstance3D.new()
+	threshold.name = "EntryThreshold"
+	var threshold_mesh := BoxMesh.new()
+	threshold_mesh.size = Vector3(1.10, 0.012, 0.65)
+	threshold.mesh = threshold_mesh
+	threshold.position = Vector3(4.2, 0.156, 3.20)
+	threshold.material_override = concrete
+	root.add_child(threshold)
+
+	var threshold_body := StaticBody3D.new()
+	threshold_body.name = "EntryThresholdCollision"
+	var threshold_shape := BoxShape3D.new()
+	threshold_shape.size = Vector3(1.10, 0.19, 0.65)
+	var threshold_collision := CollisionShape3D.new()
+	threshold_collision.shape = threshold_shape
+	threshold_body.position = Vector3(4.2, 0.045, 3.20)
+	threshold_body.add_child(threshold_collision)
+	root.add_child(threshold_body)
 
 func _build_front_yard_patches(root: Node3D, soil: StandardMaterial3D) -> void:
 	for patch_index: int in 6:
