@@ -225,5 +225,59 @@ func test_mesh_builder_does_not_mutate_plan() -> void:
 	var plan: HousePlan = _build_terrea()
 	var rooms_before: int = plan.room_count()
 	var mesh_builder := HouseMeshBuilder.new()
-	mesh_builder.build(plan)
+	var scene: Node3D = mesh_builder.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
 	assert_eq(plan.room_count(), rooms_before)  # plano não alterado
+
+func test_plan_generates_structural_interior_walls() -> void:
+	var plan: HousePlan = _build_terrea()
+	assert_true(plan.interior_walls.size() >= 7)
+	for wall in plan.interior_walls:
+		assert_true(float(wall.get("height", 0.0)) >= 2.8)
+		assert_true(float(wall.get("width", 0.0)) > 0.0)
+		assert_true(float(wall.get("depth", 0.0)) > 0.0)
+
+func test_all_doors_have_lintel_clearance() -> void:
+	var plan: HousePlan = _build_terrea()
+	for door in plan.doors:
+		assert_true(float(door.get("height", 0.0)) == 2.10)
+		assert_true(plan.floor_height > float(door.get("height", 0.0)))
+
+func test_mesh_builder_creates_floor_and_roof_collisions() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var floor_collision: bool = false
+	var roof_collision: bool = false
+	for child in scene.get_children():
+		if child is StaticBody3D and child.name.begins_with("FloorCollision_"):
+			floor_collision = true
+		if child is StaticBody3D and child.name == "RoofCollision":
+			roof_collision = true
+	assert_true(floor_collision)
+	assert_true(roof_collision)
+
+func test_mesh_builder_recognizes_door_openings() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var door_count: int = 0
+	for child in scene.get_children():
+		if child.name.begins_with("Door_"):
+			door_count += 1
+	assert_eq(door_count, plan.doors.size())
+
+func test_procedural_door_has_independent_lock_and_open_state() -> void:
+	var door := ProceduralDoor.new()
+	door.set_locked(true)
+	assert_false(door.toggle())
+	assert_false(door.is_open)
+	door.set_locked(false)
+	assert_true(door.toggle())
+	assert_true(door.is_open)
+	assert_true(door.toggle())
+	assert_false(door.is_open)
+	door.free()

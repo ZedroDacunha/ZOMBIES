@@ -1,50 +1,32 @@
-## HouseTestScene — cena de teste jogável da casa procedural.
-##
-## Monta uma casa procedural completa (via HouseSystem + HouseMeshBuilder)
-## com um jogador 3D (CharacterBody3D + colisão) e câmera 1ª/3ª pessoa
-## (via CameraRig). Serve para validar escala real 1:1, passagem por
-## portas (vãos) e comportamento da câmera 3ª pessoa sem travar.
-##
-## Esta cena é a validação prática do item 5 (casa procedural) —
-## integra todos os sistemas da Fase 1 em um ambiente jogável.
-##
-## Controles:
-## - Move: WASD / setas (envia MoveCommand no CommandBus)
-## - Alterna câmera: tecla C
+## Cena jogável de validação: câmera independente, física e casa procedural.
 class_name HouseTestScene
 extends Node3D
 
-## HouseSystem que orquestra a casa.
 var house_system: HouseSystem
-
-## PlayerSystem que opera o jogador.
 var player_system: PlayerSystem
-
-## CameraRig que calcula a posição da câmera.
 var camera_rig: CameraRig
-
-## Nó da casa procedural (Node3D gerado pelo HouseMeshBuilder).
+var anti_peek_system: AntiPeekSystem
 var house_node: Node3D
-
-## Corpo 3D do jogador (visual + colisão).
 var player_body: CharacterBody3D
-
-## Câmera 3D.
+var player_visual: PlayerVisual
 var cam: Camera3D
-
-## Estado da casa gerada.
+var camera_pivot: Node3D
+var spring_arm: SpringArm3D
 var house_state: HouseState
 
-## Semente da casa.
 @export var house_seed: int = 42
-
-## ID do edifício.
 @export var building_id: String = "casa_fronteiriça_01"
+@export var player_start: Vector2 = Vector2(3.0, 6.0)
+@export var gravity: float = 9.8
+@export var max_speed: float = 5.0
 
-## Posição inicial do jogador (no plano XZ, em metros).
-@export var player_start: Vector2 = Vector2(6.0, 7.0)
+var _event_bus: EventBus
+var _command_bus: CommandBus
+var _last_move_direction: Vector3 = Vector3.ZERO
+var _hud_label: Label
+var _health_bar: ProgressBar
+var _stamina_bar: ProgressBar
 
-## Inicializa a cena: monta ambiente, casa, jogador e câmera.
 func _ready() -> void:
 	_setup_environment()
 	_setup_systems()
@@ -53,87 +35,88 @@ func _ready() -> void:
 	_build_camera()
 	_setup_input()
 	_build_hud()
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-## Monta o ambiente 3D (céu + iluminação + chão) programaticamente.
-## Mais confiável que depender do default_env.tres no web export.
+func _exit_tree() -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if house_system != null:
+		house_system.clear()
+
 func _setup_environment() -> void:
-	# Ambiente: céu azul claro
-	var env := Environment.new()
+	var environment := Environment.new()
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.25, 0.5, 0.85)
-	sky_material.sky_horizon_color = Color(0.7, 0.82, 0.92)
-	sky_material.ground_bottom_color = Color(0.18, 0.22, 0.16)
-	sky_material.ground_horizon_color = Color(0.55, 0.62, 0.48)
+	sky_material.sky_top_color = Color(0.18, 0.34, 0.55)
+	sky_material.sky_horizon_color = Color(0.68, 0.75, 0.82)
+	sky_material.ground_bottom_color = Color(0.16, 0.19, 0.14)
+	sky_material.ground_horizon_color = Color(0.42, 0.48, 0.38)
 	sky.sky_material = sky_material
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.72, 0.74, 0.78)
+	environment.ambient_light_energy = 0.65
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	add_child(world_environment)
 
-	var world_env := WorldEnvironment.new()
-	world_env.environment = env
-	add_child(world_env)
-
-	# Iluminação: luz solar direcional
 	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-45.0), deg_to_rad(30.0), 0.0)
-	sun.light_energy = 1.2
+	sun.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(28.0), 0.0)
+	sun.light_energy = 1.15
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 80.0
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 0.8
 	add_child(sun)
 
-	# Luz ambiente é configurada no Environment (não existe nó AmbientLight3D).
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.74, 0.78)
-	env.ambient_light_energy = 0.55
-
-	# Chão: PlaneMesh já é horizontal no plano XZ por padrão.
-	var ground := MeshInstance3D.new()
+	var terrain := MeshInstance3D.new()
+	terrain.name = "ExternalTerrain"
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(100.0, 100.0)
-	ground.mesh = plane
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.3, 0.45, 0.25)  # verde gramado
-	gmat.roughness = 0.9
-	ground.material_override = gmat
-	add_child(ground)
+	terrain.mesh = plane
+	terrain.position.y = 0.0
+	var grass := StandardMaterial3D.new()
+	grass.albedo_color = Color(0.24, 0.34, 0.19)
+	grass.roughness = 0.96
+	terrain.material_override = grass
+	add_child(terrain)
 
-## Cria e configura os sistemas (HouseSystem, PlayerSystem, CameraRig).
+	var terrain_body := StaticBody3D.new()
+	terrain_body.name = "ExternalTerrainCollision"
+	var terrain_shape := BoxShape3D.new()
+	terrain_shape.size = Vector3(100.0, 0.1, 100.0)
+	var terrain_collision := CollisionShape3D.new()
+	terrain_collision.shape = terrain_shape
+	terrain_collision.position.y = -0.05
+	terrain_body.add_child(terrain_collision)
+	add_child(terrain_body)
+
 func _setup_systems() -> void:
-	# Barramentos
-	var event_bus := EventBus.new()
-	var command_bus := CommandBus.new()
+	_event_bus = EventBus.new()
+	_command_bus = CommandBus.new()
 	var uuid_manager := UuidManager.new()
 	uuid_manager.set_seed(house_seed)
-	var chunk_persistence := ChunkPersistence.new()
-	chunk_persistence.save_dir = "user://test_house_scene"
-
-	# HouseSystem com casa procedural
+	var persistence := ChunkPersistence.new()
+	persistence.save_dir = "user://test_house_scene"
 	house_system = HouseSystem.new()
-	house_system.setup(
-		chunk_persistence,
-		uuid_manager,
-		HousePlanBuilder.new(),
-		HouseMeshBuilder.new(),
-		InteriorGenerator.new(),
-	)
+	house_system.setup(persistence, uuid_manager, HousePlanBuilder.new(), HouseMeshBuilder.new(), InteriorGenerator.new())
 
-	# PlayerSystem
 	player_system = PlayerSystem.new()
-	player_system.event_bus = event_bus
-	player_system.command_bus = command_bus
+	player_system.event_bus = _event_bus
+	player_system.command_bus = _command_bus
 	player_system.setup()
-	# Posiciona o jogador no início
 	player_system.player_state.position = player_start
 
-	# CameraRig
 	camera_rig = CameraRig.new()
 	camera_rig.mode = CameraRig.Mode.THIRD_PERSON
-	# Inicializa a posição da câmera no alvo do 3ª pessoa (evita lerp do origin no 1º tick).
-	camera_rig.camera_position = camera_rig.compute_camera_position(player_start, 0.0)
+	camera_rig.yaw = 0.0
+	camera_rig.pitch = deg_to_rad(-8.0)
+	camera_rig.camera_position = player_start
+	anti_peek_system = AntiPeekSystem.new()
+	anti_peek_system.occlusion_checker = Callable(self, "_is_visibility_path_clear")
 
-	# Armazena para acesso dos métodos
-	_event_bus = event_bus
-	_command_bus = command_bus
-
-## Cria a casa procedural e adiciona à cena.
 func _build_house() -> void:
 	var descriptor := HouseDescriptor.new()
 	descriptor.building_id = building_id
@@ -142,7 +125,6 @@ func _build_house() -> void:
 	descriptor.typology = InteriorGenerator.Typology.CASA_MURADA
 	descriptor.lot_width = 12.0
 	descriptor.lot_depth = 14.0
-
 	house_state = house_system.create_house(descriptor)
 	if house_state == null:
 		push_error("HouseTestScene: falha ao criar casa")
@@ -151,142 +133,208 @@ func _build_house() -> void:
 	if house_node != null:
 		add_child(house_node)
 
-## Cria o corpo 3D do jogador (visual + colisão).
 func _build_player() -> void:
 	player_body = CharacterBody3D.new()
-	# Visual: caixa simples representando o corpo
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.5, 1.7, 0.5)
-	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.5, 0.9)
-	mesh.material_override = mat
-	mesh.position.y = 0.85  # centro da caixa
-	player_body.add_child(mesh)
+	player_body.name = "Player"
+	player_body.floor_snap_length = 0.18
+	player_body.floor_max_angle = deg_to_rad(48.0)
+	var collision := CollisionShape3D.new()
+	collision.name = "PlayerCollision"
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.30
+	capsule.height = 1.78
+	collision.shape = capsule
+	collision.position.y = 0.89
+	player_body.add_child(collision)
 
-	# Colisão do jogador
-	var col := CollisionShape3D.new()
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.3
-	shape.height = 1.7
-	col.shape = shape
-	col.position.y = 0.85
-	player_body.add_child(col)
-
-	# Posiciona no início (plano XZ → Vector3)
+	player_visual = PlayerVisual.new()
+	player_visual.name = "VisualRig"
+	player_body.add_child(player_visual)
 	player_body.position = Vector3(player_start.x, 0.0, player_start.y)
 	add_child(player_body)
 
-## Cria a câmera 3D e a positiona via CameraRig.
 func _build_camera() -> void:
-	cam = Camera3D.new()
-	cam.position = Vector3(player_start.x, 2.0, player_start.y + 4.0)
-	cam.fov = 70.0
-	add_child(cam)
-	cam.make_current()
+	camera_pivot = Node3D.new()
+	camera_pivot.name = "CameraPivot"
+	add_child(camera_pivot)
+	camera_pivot.global_position = player_body.global_position + Vector3(0.0, camera_rig.third_person_height, 0.0)
 
-## Cria o HUD minimalista (Label de status) em CanvasLayer.
-## Serve como indicador visual de que a cena está rodando, mesmo
-## que o 3D tenha problemas de render no web export.
+	spring_arm = SpringArm3D.new()
+	spring_arm.name = "CameraCollisionArm"
+	spring_arm.spring_length = camera_rig.third_person_distance
+	spring_arm.margin = 0.12
+	var collision_shape := SphereShape3D.new()
+	collision_shape.radius = 0.18
+	spring_arm.shape = collision_shape
+	camera_pivot.add_child(spring_arm)
+
+	cam = Camera3D.new()
+	cam.name = "PlayerCamera"
+	cam.fov = 75.0
+	cam.near = 0.05
+	cam.far = 500.0
+	cam.position.x = camera_rig.shoulder_offset
+	spring_arm.add_child(cam)
+	cam.make_current()
+	_update_camera_mode()
+
+func _setup_input() -> void:
+	var bindings: Dictionary = {
+		"move_forward": KEY_W,
+		"move_backward": KEY_S,
+		"move_left": KEY_A,
+		"move_right": KEY_D,
+		"toggle_camera": KEY_C,
+	}
+	for action_name in bindings:
+		if not InputMap.has_action(action_name):
+			InputMap.add_action(action_name)
+		if InputMap.action_get_events(action_name).is_empty():
+			var key_event := InputEventKey.new()
+			key_event.physical_keycode = bindings[action_name]
+			InputMap.action_add_event(action_name, key_event)
+
 func _build_hud() -> void:
 	var canvas := CanvasLayer.new()
+	canvas.name = "MinimalHUD"
 	add_child(canvas)
+	_hud_label = Label.new()
+	_hud_label.text = "Mouse: Olhar  |  WASD: Mover  |  C: Troca Câmera  |  Esc: Liberar mouse"
+	_hud_label.position = Vector2(16.0, 12.0)
+	_hud_label.add_theme_font_size_override("font_size", 15)
+	canvas.add_child(_hud_label)
 
-	var label := Label.new()
-	label.text = "ZOMBIES - WASD mover | C troca câmera"
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	# HouseTestScene é Node3D e não possui size; posiciona o HUD com margem fixa.
-	label.position = Vector2(16.0, 20.0)
-	label.add_theme_font_size_override("font_size", 20)
-	canvas.add_child(label)
+	var crosshair := Label.new()
+	crosshair.text = "+"
+	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	crosshair.position = Vector2(-5.0, -9.0)
+	crosshair.add_theme_font_size_override("font_size", 20)
+	canvas.add_child(crosshair)
 
-## Configura o input (movimento WASD + alternância de câmera).
-## Em Godot 4, Input é um singleton; o mapeamento de ações é feito
-## via InputMap (definido em project.godot ou em tempo de execução).
-func _setup_input() -> void:
-	# Garante que as ações de movimento existem no InputMap
-	var actions: Array = ["move_forward", "move_backward", "move_left", "move_right", "toggle_camera"]
-	for action in actions:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-	# Mapeia teclas (se não já mapeadas no project.godot)
-	if not InputMap.action_has_event("move_forward", InputEventKey.new()):
-		_map_key("move_forward", KEY_W)
-	if not InputMap.action_has_event("move_backward", InputEventKey.new()):
-		_map_key("move_backward", KEY_S)
-	if not InputMap.action_has_event("move_left", InputEventKey.new()):
-		_map_key("move_left", KEY_A)
-	if not InputMap.action_has_event("move_right", InputEventKey.new()):
-		_map_key("move_right", KEY_D)
-	if not InputMap.action_has_event("toggle_camera", InputEventKey.new()):
-		_map_key("toggle_camera", KEY_C)
+	_health_bar = _make_hud_bar(canvas, Vector2(18.0, -54.0), Color(0.68, 0.18, 0.16))
+	_stamina_bar = _make_hud_bar(canvas, Vector2(18.0, -32.0), Color(0.75, 0.68, 0.25))
 
-## Mapeia uma tecla para uma ação no InputMap.
-func _map_key(action: String, key: Key) -> void:
-	var ev := InputEventKey.new()
-	ev.keycode = key
-	InputMap.action_add_event(action, ev)
+func _make_hud_bar(parent: Node, offset: Vector2, fill_color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	bar.position = offset
+	bar.size = Vector2(190.0, 10.0)
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	bar.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = fill_color
+	bar.add_theme_stylebox_override("fill", fill)
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0.04, 0.045, 0.04, 0.72)
+	bar.add_theme_stylebox_override("background", background)
+	parent.add_child(bar)
+	return bar
 
-## Processa input e atualiza jogador + câmera a cada tick.
-func _process(delta: float) -> void:
-	if player_system == null or camera_rig == null:
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key_event := event as InputEventKey
+		if key_event.pressed and not key_event.echo:
+			if key_event.keycode == KEY_ESCAPE:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				get_viewport().set_input_as_handled()
+				return
+			if key_event.keycode == KEY_C:
+				camera_rig.toggle()
+				_update_camera_mode()
+				get_viewport().set_input_as_handled()
+				return
+	if event is InputEventMouseButton:
+		var mouse_button := event as InputEventMouseButton
+		if mouse_button.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		camera_rig.apply_mouse_motion((event as InputEventMouseMotion).relative)
+		_apply_camera_rotation()
+
+func _physics_process(delta: float) -> void:
+	if player_system == null or player_body == null:
 		return
-	# Atualiza o PlayerSystem primeiro: define _simulation_delta e processa fome/sede.
 	player_system.update(delta)
-	# Movimento: monta direção do input
-	var dir := Vector2.ZERO
-	if Input.is_action_pressed("move_forward"):
-		dir.y -= 1.0
-	if Input.is_action_pressed("move_backward"):
-		dir.y += 1.0
-	if Input.is_action_pressed("move_left"):
-		dir.x -= 1.0
-	if Input.is_action_pressed("move_right"):
-		dir.x += 1.0
-	var moving: bool = dir.length() > 0.0
-	if moving:
-		dir = dir.normalized()
-	# Dispatch do comando a cada tick (mesmo parado, para desacelerar suavemente).
-	var cmd := MoveCommand.new()
-	cmd.direction = dir if moving else Vector2.ZERO
-	cmd.intensity = 1.0 if moving else 0.0
-	_command_bus.dispatch("move", cmd)
-	# Atualiza o corpo 3D com a posição e rotação do jogador
-	player_body.position.x = player_system.player_state.position.x
-	player_body.position.z = player_system.player_state.position.y
-	player_body.rotation.y = _body_yaw(player_system.player_state.rotation)
-	# Atualiza a câmera via CameraRig
-	var cam_pos := camera_rig.update_camera(
-		player_system.player_state.position,
-		player_system.player_state.rotation,
-		delta,
+	var input_vector := Vector2(
+		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+		Input.get_action_strength("move_backward") - Input.get_action_strength("move_forward")
 	)
-	if camera_rig.is_third_person():
-		# 3ª pessoa: atrás e acima do corpo, olhando para o peito do jogador.
-		cam.position.x = cam_pos.x
-		cam.position.z = cam_pos.y
-		cam.position.y = camera_rig.third_person_height
-		cam.look_at(Vector3(player_body.position.x, 1.0, player_body.position.z))
+	if input_vector.length_squared() > 1.0:
+		input_vector = input_vector.normalized()
+	var forward := camera_rig.get_forward_direction()
+	var right := camera_rig.get_right_direction()
+	var move_direction := (right * input_vector.x + forward * -input_vector.y).normalized()
+	if move_direction.length_squared() > 0.0:
+		_last_move_direction = move_direction
+
+	var command := MoveCommand.new()
+	command.direction = Vector2(move_direction.x, move_direction.z)
+	command.intensity = input_vector.length()
+	_command_bus.dispatch("move", command)
+
+	if not player_body.is_on_floor():
+		player_body.velocity.y -= gravity * delta
 	else:
-		# 1ª pessoa: câmera nos olhos, olhando na direção do corpo (não para os pés).
-		cam.position.x = player_body.position.x
-		cam.position.z = player_body.position.z
-		cam.position.y = camera_rig.eye_height
-		var look_dir := Vector3(cos(player_system.player_state.rotation), 0.0, sin(player_system.player_state.rotation))
-		cam.look_at(cam.position + look_dir)
+		player_body.velocity.y = minf(player_body.velocity.y, 0.0)
+	player_body.velocity.x = _last_move_direction.x * player_system.player_state.speed
+	player_body.velocity.z = _last_move_direction.z * player_system.player_state.speed
+	if input_vector.length_squared() == 0.0 and player_system.player_state.speed <= 0.05:
+		_last_move_direction = Vector3.ZERO
+		player_body.velocity.x = 0.0
+		player_body.velocity.z = 0.0
+	player_body.move_and_slide()
 
-## Converte a rotação de simulação (atan2(dir.y, dir.x)) para o yaw visual
-## do Node3D, alinhando o -Z do corpo à direção de movimento.
-func _body_yaw(sim_rotation: float) -> float:
-	return atan2(-cos(sim_rotation), -sin(sim_rotation))
+	player_system.player_state.position = Vector2(player_body.position.x, player_body.position.z)
+	player_visual.rotation.y = camera_rig.yaw
+	player_visual.animate(delta, Vector2(player_body.velocity.x, player_body.velocity.z).length(), max_speed)
+	_update_camera_follow(delta)
+	if _health_bar != null:
+		_health_bar.value = player_system.player_state.health
+		_stamina_bar.value = player_system.player_state.stamina
 
-## Alterna a câmera entre 1ª e 3ª pessoa (acionado pela tecla C).
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_camera"):
-		camera_rig.toggle()
+func _update_camera_follow(delta: float) -> void:
+	var target_height: float = camera_rig.eye_height if camera_rig.is_first_person() else camera_rig.third_person_height
+	var target := player_body.global_position + Vector3(0.0, target_height, 0.0)
+	var weight: float = 1.0 - exp(-camera_rig.transition_speed * delta)
+	camera_pivot.global_position = camera_pivot.global_position.lerp(target, weight)
+	_apply_camera_rotation()
 
-## Variáveis de instância (não exportadas) para barramentos.
-var _event_bus: EventBus
-var _command_bus: CommandBus
+func _apply_camera_rotation() -> void:
+	if camera_pivot == null:
+		return
+	camera_pivot.rotation = Vector3(camera_rig.pitch, camera_rig.yaw, 0.0)
+
+func _update_camera_mode() -> void:
+	if spring_arm == null:
+		return
+	anti_peek_system.is_third_person = camera_rig.is_third_person()
+	if camera_rig.is_first_person():
+		spring_arm.spring_length = 0.0
+		cam.position = Vector3.ZERO
+		player_visual.set_first_person_hidden(true)
+	else:
+		spring_arm.spring_length = camera_rig.third_person_distance
+		cam.position = Vector3(camera_rig.shoulder_offset, 0.0, 0.0)
+		player_visual.set_first_person_hidden(false)
+	_apply_camera_rotation()
+
+## Consulta o AntiPeekSystem com posição do personagem e raycast real do mundo.
+func is_entity_visible(entity_position: Vector3) -> bool:
+	if anti_peek_system == null or player_body == null:
+		return false
+	var player_xz := Vector2(player_body.global_position.x, player_body.global_position.z)
+	var entity_xz := Vector2(entity_position.x, entity_position.z)
+	var view_direction := camera_rig.get_forward_direction()
+	var view_angle: float = atan2(view_direction.z, view_direction.x)
+	return anti_peek_system.is_visible(player_xz, view_angle, entity_xz)
+
+func _is_visibility_path_clear(origin: Vector2, target: Vector2) -> bool:
+	if not is_inside_tree() or player_body == null:
+		return true
+	var from_position := Vector3(origin.x, camera_rig.eye_height, origin.y)
+	var to_position := Vector3(target.x, 1.0, target.y)
+	var query := PhysicsRayQueryParameters3D.create(from_position, to_position)
+	query.exclude = [player_body.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()

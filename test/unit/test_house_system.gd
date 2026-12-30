@@ -142,6 +142,7 @@ func test_save_and_load_house_roundtrip() -> void:
 	var loaded: bool = system2.load_house("casa_save")
 	assert_true(loaded)
 	assert_true(state2.building_persistence.is_broken(portas[0]))
+	system2.clear()
 
 func test_save_house_unknown_returns_error() -> void:
 	var err: Error = system.save_house("nao_existe")

@@ -1,270 +1,369 @@
-## HouseMeshBuilder — converte um HousePlan em Node3D com geometria 3D.
-##
-## Separa claramente:
-## - Casca estática (pisos, paredes, muros, laje/teto): meshes + colisões
-##   simples (BoxShape3D) em StaticBody3D.
-## - Elementos interativos independentes: portas, portões, janelas —
-##   Node3D com seu próprio corpo/colisão, posicionados para dobradiça.
-## - Âncoras lógicas: Marker3D apenas (sem geometria, só referência).
-##
-## Material PBR simples (albedo/roughness) para visual realista. A
-## estética brasileira (muro desgastado, azulejo, laje) é aplicada via
-## material base — refinamento de texturas virá com assets posteriores.
-##
-## A visualização é separada da simulação: este módulo consome o
-## HousePlan (dados) e produz a apresentação. Não altera o plano.
+## Converte HousePlan em geometria opaca, colisões e elementos arquitetônicos.
 class_name HouseMeshBuilder
 extends Resource
 
-## Matéria base para paredes (reboco/pintura desgastada).
 var wall_material: StandardMaterial3D
-
-## Matéria base para piso (cerâmica/lajota).
 var floor_material: StandardMaterial3D
-
-## Matéria base para telhado/laje.
 var roof_material: StandardMaterial3D
-
-## Matéria base para vidro das janelas (quebrável).
 var glass_material: StandardMaterial3D
-
-## Matéria base para elementos metálicos (portão, grade, guarda-corpo).
 var metal_material: StandardMaterial3D
+var trim_material: StandardMaterial3D
 
-## Inicializa os materiais PBR com valores base.
 func _init() -> void:
 	_ensure_materials()
 
-## Garante que os materiais estão criados.
 func _ensure_materials() -> void:
 	if wall_material == null:
-		wall_material = StandardMaterial3D.new()
-		wall_material.albedo_color = Color(0.82, 0.78, 0.72)  # reboco branco-encru
-		wall_material.roughness = 0.95
+		wall_material = _make_material(Color(0.72, 0.68, 0.60), 0.94)
 	if floor_material == null:
-		floor_material = StandardMaterial3D.new()
-		floor_material.albedo_color = Color(0.6, 0.55, 0.5)  # cerâmica clara
-		floor_material.roughness = 0.6
+		floor_material = _make_material(Color(0.55, 0.43, 0.34), 0.72)
 	if roof_material == null:
-		roof_material = StandardMaterial3D.new()
-		roof_material.albedo_color = Color(0.35, 0.25, 0.2)  # telha cerâmica
-		roof_material.roughness = 0.8
+		roof_material = _make_material(Color(0.38, 0.19, 0.12), 0.86)
 	if glass_material == null:
-		glass_material = StandardMaterial3D.new()
-		glass_material.albedo_color = Color(0.6, 0.8, 0.9, 0.4)
+		glass_material = _make_material(Color(0.48, 0.68, 0.76, 0.32), 0.12)
 		glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glass_material.roughness = 0.1
 	if metal_material == null:
-		metal_material = StandardMaterial3D.new()
-		metal_material.albedo_color = Color(0.3, 0.3, 0.32)
-		metal_material.metallic = 0.9
-		metal_material.roughness = 0.4
+		metal_material = _make_material(Color(0.16, 0.17, 0.18), 0.48)
+		metal_material.metallic = 0.72
+	if trim_material == null:
+		trim_material = _make_material(Color(0.83, 0.79, 0.70), 0.82)
 
-## Constroi a cena 3D completa (Node3D) a partir do plano.
-## Retorna um Node3D com casca estática, elementos interativos e
-## âncoras. O nó raiz tem posição (0,0,0) = pivô na entrada frontal.
+func _make_material(color: Color, roughness_value: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness_value
+	return material
+
 func build(plan: HousePlan) -> Node3D:
 	_ensure_materials()
 	var root := Node3D.new()
 	root.name = "House_%s" % plan.building_uuid
-
-	# Casca estática: pisos, muros, paredes, teto
 	_build_floors(root, plan)
 	_build_boundary_walls(root, plan)
 	_build_interior_walls(root, plan)
 	_build_roof(root, plan)
-
-	# Elementos interativos
+	_build_architectural_features(root, plan)
 	_build_doors(root, plan)
 	_build_windows(root, plan)
 	_build_interactive_elements(root, plan)
-
-	# Âncoras lógicas
 	_build_anchors(root, plan)
-
 	return root
 
-## Constroi os pisos de cada cômodo (BoxMesh plano no chão).
 func _build_floors(root: Node3D, plan: HousePlan) -> void:
 	for room in plan.rooms:
-		var w: float = room.get("width")
-		var d: float = room.get("depth")
-		var x: float = room.get("x") + w / 2.0
-		var z: float = room.get("z") + d / 2.0
-		var mesh_inst := MeshInstance3D.new()
+		var width: float = float(room.get("width", 1.0))
+		var depth: float = float(room.get("depth", 1.0))
+		var level: float = float(room.get("floor_level", 0.0))
+		var floor := MeshInstance3D.new()
+		floor.name = "Floor_%s" % str(room.get("name", "room"))
 		var box := BoxMesh.new()
-		box.size = Vector3(w, 0.02, d)
-		mesh_inst.mesh = box
-		mesh_inst.position = Vector3(x, -0.01, z)
-		mesh_inst.material_override = floor_material
-		root.add_child(mesh_inst)
+		box.size = Vector3(width, 0.12, depth)
+		floor.mesh = box
+		floor.position = Vector3(float(room.get("x", 0.0)) + width * 0.5, level + 0.06, float(room.get("z", 0.0)) + depth * 0.5)
+		floor.material_override = floor_material
+		root.add_child(floor)
+		var body := StaticBody3D.new()
+		body.name = "FloorCollision_%s" % str(room.get("name", "room"))
+		var shape := BoxShape3D.new()
+		shape.size = box.size
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		collision.position = floor.position
+		body.add_child(collision)
+		root.add_child(body)
 
-## Constroi os muros externos com colisão.
 func _build_boundary_walls(root: Node3D, plan: HousePlan) -> void:
 	for wall in plan.boundary_walls:
-		_build_wall_box(root, wall, plan, wall_material)
+		var x: float = float(wall.get("x", 0.0))
+		var z: float = float(wall.get("z", 0.0))
+		var width: float = float(wall.get("width", 1.0))
+		var depth: float = float(wall.get("depth", 0.2))
+		var height: float = float(wall.get("height", 2.4))
+		if str(wall.get("type", "")) == "front_wall":
+			var gate_width: float = 3.0
+			var gate_start: float = x + width * 0.5 - gate_width * 0.5
+			var gate_end: float = gate_start + gate_width
+			_add_wall_box(root, x, z, gate_start - x, depth, height, 0.0, wall_material, "BoundaryWallLeft")
+			_add_wall_box(root, gate_end, z, x + width - gate_end, depth, height, 0.0, wall_material, "BoundaryWallRight")
+			_add_wall_box(root, gate_start, z, gate_width, depth, height - 2.0, 2.0, wall_material, "GateLintel")
+		else:
+			_add_wall_box(root, x, z, width, depth, height, 0.0, wall_material, "BoundaryWall")
 
-## Constroi as paredes internas (sem aberturas, para a casca estática).
-## Portas/janetas são elementos interativos separados que sobrepõem.
 func _build_interior_walls(root: Node3D, plan: HousePlan) -> void:
 	for wall in plan.interior_walls:
-		_build_wall_box(root, wall, plan, wall_material)
+		_build_wall_with_openings(root, wall, plan)
 
-## Constrói um único bloco de parede (BoxMesh + StaticBody3D).
-## wall: dicionário com x, z, width, depth, height.
-func _build_wall_box(root: Node3D, wall: Dictionary, plan: HousePlan, mat: StandardMaterial3D) -> void:
-	var w: float = wall.get("width")
-	var d: float = wall.get("depth")
-	var h: float = wall.get("height")
-	var x: float = wall.get("x") + w / 2.0
-	var z: float = wall.get("z") + d / 2.0
-	var mesh_inst := MeshInstance3D.new()
+func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) -> void:
+	var axis: int = int(wall.get("axis", 0))
+	var horizontal: bool = axis == 0
+	var start: float = float(wall.get("x", 0.0)) if horizontal else float(wall.get("z", 0.0))
+	var length: float = float(wall.get("width", 1.0)) if horizontal else float(wall.get("depth", 1.0))
+	var wall_position: float = float(wall.get("z", 0.0)) if horizontal else float(wall.get("x", 0.0))
+	var thickness: float = float(wall.get("depth", 0.2)) if horizontal else float(wall.get("width", 0.2))
+	var height: float = float(wall.get("height", plan.floor_height))
+	var openings: Array[Dictionary] = []
+
+	for door in plan.doors:
+		if int(door.get("axis", -1)) != axis:
+			continue
+		var coordinate: float = float(door.get("z", 0.0)) if horizontal else float(door.get("x", 0.0))
+		if absf(coordinate - wall_position) > thickness + 0.08:
+			continue
+		var center: float = float(door.get("x", 0.0)) if horizontal else float(door.get("z", 0.0))
+		openings.append({"start": center - float(door.get("width", 0.9)) * 0.5, "end": center + float(door.get("width", 0.9)) * 0.5, "bottom": 0.0, "top": float(door.get("height", 2.1)), "kind": "door"})
+	for window in plan.windows:
+		if int(window.get("axis", -1)) != axis:
+			continue
+		var coordinate: float = float(window.get("z", 0.0)) if horizontal else float(window.get("x", 0.0))
+		if absf(coordinate - wall_position) > thickness + 0.08:
+			continue
+		var center: float = float(window.get("x", 0.0)) if horizontal else float(window.get("z", 0.0))
+		var sill: float = float(window.get("sill_height", 0.9))
+		openings.append({"start": center - float(window.get("width", 1.0)) * 0.5, "end": center + float(window.get("width", 1.0)) * 0.5, "bottom": sill, "top": sill + float(window.get("height", 1.2)), "kind": "window"})
+	openings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["start"]) < float(b["start"]))
+
+	var cursor: float = start
+	for opening in openings:
+		var opening_start: float = clampf(float(opening["start"]), start, start + length)
+		var opening_end: float = clampf(float(opening["end"]), start, start + length)
+		if opening_end <= opening_start or opening_start < cursor:
+			continue
+		if opening_start > cursor:
+			_add_wall_segment(root, wall, axis, cursor, opening_start, 0.0, height, wall_material)
+		var lower: float = float(opening["bottom"])
+		var upper: float = float(opening["top"])
+		if lower > 0.0:
+			_add_wall_segment(root, wall, axis, opening_start, opening_end, 0.0, lower, wall_material)
+		if upper < height:
+			_add_wall_segment(root, wall, axis, opening_start, opening_end, upper, height, wall_material)
+		cursor = opening_end
+	if cursor < start + length:
+		_add_wall_segment(root, wall, axis, cursor, start + length, 0.0, height, wall_material)
+
+func _add_wall_segment(root: Node3D, wall: Dictionary, axis: int, start: float, finish: float, bottom: float, top: float, material: StandardMaterial3D) -> void:
+	if finish - start <= 0.001 or top - bottom <= 0.001:
+		return
+	var horizontal: bool = axis == 0
+	var x: float = (start + finish) * 0.5 if horizontal else float(wall.get("x", 0.0)) + float(wall.get("width", 0.2)) * 0.5
+	var z: float = float(wall.get("z", 0.0)) + float(wall.get("depth", 0.2)) * 0.5 if horizontal else (start + finish) * 0.5
+	var thickness: float = float(wall.get("depth", 0.2)) if horizontal else float(wall.get("width", 0.2))
+	var size := Vector3(finish - start, top - bottom, thickness) if horizontal else Vector3(thickness, top - bottom, finish - start)
+	_add_box_with_collision(root, size, Vector3(x, (top + bottom) * 0.5, z), material, "WallSegment")
+
+func _add_wall_box(root: Node3D, x: float, z: float, width: float, depth: float, height: float, bottom: float, material: StandardMaterial3D, node_name: String) -> void:
+	_add_box_with_collision(root, Vector3(width, height, depth), Vector3(x + width * 0.5, bottom + height * 0.5, z + depth * 0.5), material, node_name)
+
+func _add_box_with_collision(root: Node3D, size: Vector3, position: Vector3, material: StandardMaterial3D, node_name: String) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = node_name
 	var box := BoxMesh.new()
-	box.size = Vector3(w, h, d)
-	mesh_inst.mesh = box
-	mesh_inst.position = Vector3(x, h / 2.0, z)
-	mesh_inst.material_override = mat
-	root.add_child(mesh_inst)
-
-	# Colisão estática limpa
+	box.size = size
+	mesh.mesh = box
+	mesh.position = position
+	mesh.material_override = material
+	root.add_child(mesh)
 	var body := StaticBody3D.new()
+	body.name = "%sCollision" % node_name
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(w, h, d)
-	var col := CollisionShape3D.new()
-	col.shape = shape
-	col.position = Vector3(x, h / 2.0, z)
-	body.add_child(col)
+	shape.size = size
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.position = position
+	body.add_child(collision)
 	root.add_child(body)
 
-## Constroi o telhado/laje (BoxMesh cobrindo a área construída).
 func _build_roof(root: Node3D, plan: HousePlan) -> void:
-	var roof_h: float = plan.floor_height + 0.1
-	var mesh_inst := MeshInstance3D.new()
+	var min_z: float = 3.0 if plan.typology == HousePlan.Typology.CASA_TERREA else 0.2
+	var roof_depth: float = plan.lot_depth - min_z - 0.2
+	var roof := MeshInstance3D.new()
+	roof.name = "RoofSlab"
 	var box := BoxMesh.new()
-	box.size = Vector3(plan.lot_width, 0.1, plan.lot_depth)
-	mesh_inst.mesh = box
-	mesh_inst.position = Vector3(plan.lot_width / 2.0, roof_h, plan.lot_depth / 2.0)
-	mesh_inst.material_override = roof_material
-	root.add_child(mesh_inst)
+	box.size = Vector3(plan.lot_width - 0.4, 0.16, roof_depth)
+	roof.mesh = box
+	roof.position = Vector3(plan.lot_width * 0.5, plan.floor_height + 0.08, min_z + roof_depth * 0.5)
+	roof.material_override = roof_material
+	root.add_child(roof)
+	var body := StaticBody3D.new()
+	body.name = "RoofCollision"
+	var shape := BoxShape3D.new()
+	shape.size = box.size
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.position = roof.position
+	body.add_child(collision)
+	root.add_child(body)
 
-## Constroi portas como elementos interativos (corpo + colisão).
-## Cada porta é um Node3D independente com pivot lateral para dobradiça.
 func _build_doors(root: Node3D, plan: HousePlan) -> void:
 	for door in plan.doors:
-		var w: float = door.get("width")
-		var h: float = door.get("height")
-		var x: float = door.get("x")
-		var z: float = door.get("z")
-		var door_node := Node3D.new()
-		door_node.name = "Door_%s" % door.get("uuid")
-		# Pivô lateral (dobradiça) — a porta gira a partir da borda
-		var off: float = w / 2.0
-		var axis: int = door.get("axis")
-		if axis == 1:
-			door_node.position = Vector3(x, h / 2.0, z - off)
+		var width: float = float(door.get("width", 0.9))
+		var height: float = float(door.get("height", 2.1))
+		var axis: int = int(door.get("axis", 0))
+		var pivot := ProceduralDoor.new()
+		pivot.name = "Door_%s" % str(door.get("uuid", "unknown"))
+		pivot.set_locked(false)
+		pivot.set_open(false)
+		if axis == 0:
+			pivot.position = Vector3(float(door.get("x", 0.0)) - width * 0.5, 0.0, float(door.get("z", 0.0)))
 		else:
-			door_node.position = Vector3(x - off, h / 2.0, z)
-
-		var mesh_inst := MeshInstance3D.new()
+			pivot.position = Vector3(float(door.get("x", 0.0)), 0.0, float(door.get("z", 0.0)) - width * 0.5)
+		var leaf := MeshInstance3D.new()
+		leaf.name = "DoorLeaf"
 		var box := BoxMesh.new()
-		box.size = Vector3(w, h, 0.05)
-		mesh_inst.mesh = box
-		mesh_inst.material_override = wall_material
-		door_node.add_child(mesh_inst)
-
-		# Colisão da porta (fina, para bloquear passagem quando fechada)
+		box.size = Vector3(width, height, 0.045) if axis == 0 else Vector3(0.045, height, width)
+		leaf.mesh = box
+		leaf.material_override = trim_material
+		leaf.position = Vector3(width * 0.5, height * 0.5, 0.0) if axis == 0 else Vector3(0.0, height * 0.5, width * 0.5)
+		pivot.add_child(leaf)
+		var frame := _make_door_frame(width, height, axis)
+		pivot.add_child(frame)
 		var body := StaticBody3D.new()
 		var shape := BoxShape3D.new()
-		shape.size = Vector3(w, h, 0.05)
-		var col := CollisionShape3D.new()
-		col.shape = shape
-		col.position = Vector3.ZERO
-		body.add_child(col)
-		door_node.add_child(body)
-		root.add_child(door_node)
+		shape.size = box.size
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		collision.position = leaf.position
+		body.add_child(collision)
+		pivot.add_child(body)
+		root.add_child(pivot)
 
-## Constroi janelas (estrutura + vidro quebrável).
+func _make_door_frame(width: float, height: float, axis: int) -> Node3D:
+	var frame := Node3D.new()
+	frame.name = "DoorFrame"
+	var horizontal := axis == 0
+	for side in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		var post_box := BoxMesh.new()
+		post_box.size = Vector3(0.07, height, 0.10) if horizontal else Vector3(0.10, height, 0.07)
+		post.mesh = post_box
+		post.material_override = metal_material
+		post.position = Vector3(width * 0.5 + side * width * 0.5, height * 0.5, 0.0) if horizontal else Vector3(0.0, height * 0.5, width * 0.5 + side * width * 0.5)
+		frame.add_child(post)
+	var lintel := MeshInstance3D.new()
+	var lintel_box := BoxMesh.new()
+	lintel_box.size = Vector3(width + 0.07, 0.08, 0.10) if horizontal else Vector3(0.10, 0.08, width + 0.07)
+	lintel.mesh = lintel_box
+	lintel.material_override = metal_material
+	lintel.position.y = height + 0.04
+	frame.add_child(lintel)
+	return frame
+
 func _build_windows(root: Node3D, plan: HousePlan) -> void:
-	for win in plan.windows:
-		var w: float = win.get("width")
-		var h: float = win.get("height")
-		var x: float = win.get("x")
-		var z: float = win.get("z")
-		var win_node := Node3D.new()
-		win_node.name = "Window_%s" % win.get("uuid")
-		win_node.position = Vector3(x, h / 2.0, z)
+	for window in plan.windows:
+		var width: float = float(window.get("width", 1.0))
+		var height: float = float(window.get("height", 1.2))
+		var sill: float = float(window.get("sill_height", 0.9))
+		var axis: int = int(window.get("axis", 0))
+		var node := Node3D.new()
+		node.name = "Window_%s" % str(window.get("uuid", "unknown"))
+		node.position = Vector3(float(window.get("x", 0.0)), sill + height * 0.5, float(window.get("z", 0.0)))
+		if axis == 1:
+			node.rotation.y = PI * 0.5
+		var pane := MeshInstance3D.new()
+		pane.name = "BreakableGlass"
+		var pane_box := BoxMesh.new()
+		pane_box.size = Vector3(width, height, 0.018)
+		pane.mesh = pane_box
+		pane.material_override = glass_material
+		node.add_child(pane)
+		for side in [-1.0, 1.0]:
+			var bar := MeshInstance3D.new()
+			var bar_box := BoxMesh.new()
+			bar_box.size = Vector3(0.055, height + 0.10, 0.06)
+			bar.mesh = bar_box
+			bar.material_override = metal_material
+			bar.position.x = side * (width * 0.5 + 0.025)
+			node.add_child(bar)
+		var sill_mesh := MeshInstance3D.new()
+		var sill_box := BoxMesh.new()
+		sill_box.size = Vector3(width + 0.1, 0.06, 0.08)
+		sill_mesh.mesh = sill_box
+		sill_mesh.material_override = trim_material
+		sill_mesh.position.y = -height * 0.5
+		node.add_child(sill_mesh)
+		root.add_child(node)
 
-		# Vidraça (quebrável) — caixa fina
-		var glass := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(w, h, 0.02)
-		glass.mesh = box
-		glass.material_override = glass_material
-		win_node.add_child(glass)
-
-		# Grade de proteção (metálica, separada da parede)
-		var frame := MeshInstance3D.new()
-		var frame_box := BoxMesh.new()
-		frame_box.size = Vector3(w + 0.1, h + 0.1, 0.03)
-		frame.mesh = frame_box
-		frame.material_override = metal_material
-		frame.position.z = -0.02
-		win_node.add_child(frame)
-
-		root.add_child(win_node)
-
-## Constroi elementos interativos (portão, guarda-corpo, interruptores).
 func _build_interactive_elements(root: Node3D, plan: HousePlan) -> void:
-	for elem in plan.interactive_elements:
-		var x: float = elem.get("x")
-		var z: float = elem.get("z")
-		var elem_node := Node3D.new()
-		elem_node.name = "Elem_%s" % elem.get("uuid")
-		elem_node.position = Vector3(x, 0.0, z)
-		var elem_type: String = elem.get("type")
-		if elem_type == "portao":
-			_build_portao(elem_node, elem)
-		elif elem_type == "guarda_corpo":
-			_build_guarda_corpo(elem_node, elem)
-		elif elem_type == "switch":
-			# Interruptor: Marker3D só (representação lógica)
-			var marker := Marker3D.new()
-			marker.position = Vector3.ZERO
-			elem_node.add_child(marker)
-		root.add_child(elem_node)
+	for element in plan.interactive_elements:
+		var node := Node3D.new()
+		node.name = "Elem_%s" % str(element.get("uuid", "unknown"))
+		node.position = Vector3(float(element.get("x", 0.0)), 0.0, float(element.get("z", 0.0)))
+		var element_type: String = str(element.get("type", ""))
+		if element_type == "portao":
+			var params: Dictionary = element.get("params", {})
+			var width: float = float(params.get("width", 3.0))
+			var height: float = float(params.get("height", 2.0))
+			var gate := MeshInstance3D.new()
+			var gate_box := BoxMesh.new()
+			gate_box.size = Vector3(width, height, 0.06)
+			gate.mesh = gate_box
+			gate.material_override = metal_material
+			gate.position.y = height * 0.5
+			node.add_child(gate)
+			var gate_body := StaticBody3D.new()
+			var gate_shape := BoxShape3D.new()
+			gate_shape.size = gate_box.size
+			var gate_collision := CollisionShape3D.new()
+			gate_collision.shape = gate_shape
+			gate_collision.position.y = height * 0.5
+			gate_body.add_child(gate_collision)
+			node.add_child(gate_body)
+		elif element_type == "switch":
+			node.add_child(Marker3D.new())
+		elif element_type == "guarda_corpo":
+			var guard := MeshInstance3D.new()
+			var guard_box := BoxMesh.new()
+			guard_box.size = Vector3(float(element.get("params", {}).get("width", 3.0)), 1.0, 0.04)
+			guard.mesh = guard_box
+			guard.material_override = metal_material
+			guard.position.y = 0.5
+			node.add_child(guard)
+		root.add_child(node)
 
-## Constrói um portão de ferro (caixa metálica).
-func _build_portao(node: Node3D, elem: Dictionary) -> void:
-	var w: float = elem.get("params", {}).get("width", 3.0)
-	var h: float = elem.get("params", {}).get("height", 2.0)
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(w, h, 0.04)
-	mesh.mesh = box
-	mesh.material_override = metal_material
-	mesh.position.y = h / 2.0
-	node.add_child(mesh)
-
-## Constrói um guarda-corpo de ferro (faixa metálica).
-func _build_guarda_corpo(node: Node3D, elem: Dictionary) -> void:
-	var w: float = elem.get("params", {}).get("width", 3.0)
-	var h: float = elem.get("params", {}).get("height", 1.0)
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(w, h, 0.03)
-	mesh.mesh = box
-	mesh.material_override = metal_material
-	mesh.position.y = h / 2.0
-	node.add_child(mesh)
-
-## Constrói as âncoras lógicas como Marker3D (referências sem geometria).
 func _build_anchors(root: Node3D, plan: HousePlan) -> void:
 	for anchor in plan.anchors:
-		var x: float = anchor.get("x")
-		var z: float = anchor.get("z")
 		var marker := Marker3D.new()
-		marker.name = "Anchor_%s" % anchor.get("uuid")
-		marker.position = Vector3(x, 0.0, z)
+		marker.name = "Anchor_%s" % str(anchor.get("uuid", "unknown"))
+		marker.position = Vector3(float(anchor.get("x", 0.0)), 0.0, float(anchor.get("z", 0.0)))
 		marker.set_meta("anchor_type", anchor.get("type"))
 		marker.set_meta("anchor_params", anchor.get("params", {}))
 		root.add_child(marker)
+
+func _build_architectural_features(root: Node3D, plan: HousePlan) -> void:
+	if plan.typology != HousePlan.Typology.CASA_TERREA:
+		return
+	# Varanda frontal coberta com pilares, sem sobrepor o terreno.
+	var veranda_roof := MeshInstance3D.new()
+	veranda_roof.name = "VerandaRoof"
+	var roof_box := BoxMesh.new()
+	roof_box.size = Vector3(plan.lot_width - 1.0, 0.12, 2.55)
+	veranda_roof.mesh = roof_box
+	veranda_roof.position = Vector3(plan.lot_width * 0.5, 2.72, 1.65)
+	veranda_roof.material_override = roof_material
+	veranda_roof.rotation.x = deg_to_rad(-2.0)
+	root.add_child(veranda_roof)
+	for x_position in [0.7, plan.lot_width - 0.7]:
+		for z_position in [0.65, 2.65]:
+			_add_box_with_collision(root, Vector3(0.18, 2.65, 0.18),
+				Vector3(x_position, 1.325, z_position), trim_material, "VerandaPillar")
+
+	# Caixa d'água azul sobre a laje e tanque de concreto na lavanderia.
+	var tank := MeshInstance3D.new()
+	tank.name = "BlueWaterTank"
+	var tank_mesh := CylinderMesh.new()
+	tank_mesh.top_radius = 0.62
+	tank_mesh.bottom_radius = 0.62
+	tank_mesh.height = 1.15
+	tank.mesh = tank_mesh
+	var tank_material := _make_material(Color(0.08, 0.27, 0.52), 0.42)
+	tank.material_override = tank_material
+	tank.position = Vector3(plan.lot_width - 2.0, plan.floor_height + 0.72, plan.lot_depth - 1.6)
+	root.add_child(tank)
+
+	var laundry_tank := MeshInstance3D.new()
+	laundry_tank.name = "ConcreteLaundrySink"
+	var sink_box := BoxMesh.new()
+	sink_box.size = Vector3(0.9, 0.82, 0.48)
+	laundry_tank.mesh = sink_box
+	laundry_tank.position = Vector3(plan.lot_width - 1.8, 0.53, plan.lot_depth - 3.0)
+	laundry_tank.material_override = _make_material(Color(0.48, 0.48, 0.44), 0.92)
+	root.add_child(laundry_tank)

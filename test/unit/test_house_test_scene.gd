@@ -15,7 +15,7 @@ func before_each() -> void:
 	scene = HouseTestScene.new()
 	scene.house_seed = 42
 	scene.building_id = "casa_teste_01"
-	scene.player_start = Vector2(6.0, 7.0)
+	scene.player_start = Vector2(3.0, 6.0)
 	add_child(scene)
 
 func after_each() -> void:
@@ -67,8 +67,8 @@ func test_player_body_has_collision() -> void:
 
 func test_player_body_positioned_at_start() -> void:
 	# Posição inicial do jogador (plano XZ → Vector3)
-	assert_eq(scene.player_body.position.x, 6.0)
-	assert_eq(scene.player_body.position.z, 7.0)
+	assert_eq(scene.player_body.position.x, 3.0)
+	assert_eq(scene.player_body.position.z, 6.0)
 
 func test_camera_created_and_current() -> void:
 	assert_true(scene.cam is Camera3D)
@@ -110,21 +110,21 @@ func test_camera_toggle_works() -> void:
 
 func test_process_updates_camera_position() -> void:
 	# Simula um tick de process — a câmera deve se atualizar
-	scene._process(0.016)
+	scene._physics_process(0.016)
 	# A câmera deve ter uma posição válida (não zero se 3ª pessoa)
 	assert_false(scene.cam.position == Vector3.ZERO)
 
 func test_process_with_no_movement_keeps_player_alive() -> void:
-	scene._process(0.016)
+	scene._physics_process(0.016)
 	assert_true(scene.player_system.player_state.is_alive())
 
-func test_camera_third_person_positioned_behind_player() -> void:
+func test_camera_third_person_uses_spring_arm_behind_player() -> void:
 	scene.camera_rig.mode = CameraRig.Mode.THIRD_PERSON
-	scene._process(0.1)
-	# Em 3ª pessoa, a câmera deve estar atrás do jogador (rot=0 → costas em -X).
-	var cam_x := scene.cam.position.x
-	var player_x := scene.player_body.position.x
-	assert_true(absf(cam_x - player_x) > 0.5)
+	scene._update_camera_mode()
+	# O SpringArm projeta a câmera no eixo local -Z e resolve colisões no tick físico.
+	assert_true(scene.spring_arm.spring_length > 0.0)
+	assert_eq(scene.cam.get_parent(), scene.spring_arm)
+	assert_almost_eq(scene.camera_pivot.rotation.y, scene.camera_rig.yaw, 0.001)
 
 func test_all_phase1_systems_integrated() -> void:
 	# Todos os sistemas da Fase 1 estão presentes na cena
@@ -161,3 +161,58 @@ func test_hud_label_exists() -> void:
 					has_label = true
 					break
 	assert_true(has_label)
+
+func test_capsule_base_is_aligned_to_feet() -> void:
+	var collision := scene.player_body.get_node("PlayerCollision") as CollisionShape3D
+	assert_almost_eq(collision.position.y - (collision.shape as CapsuleShape3D).height * 0.5, 0.0, 0.001)
+
+func test_player_visual_rig_exists_and_faces_camera_yaw() -> void:
+	assert_true(scene.player_visual is PlayerVisual)
+	scene.camera_rig.yaw = 1.1
+	scene._physics_process(0.016)
+	assert_almost_eq(scene.player_visual.rotation.y, 1.1, 0.001)
+	assert_not_null(scene.player_visual.get_node("RightArm/RightHandSocket"))
+
+func test_camera_mouse_orientation_survives_mode_toggle() -> void:
+	scene.camera_rig.yaw = 0.45
+	scene.camera_rig.pitch = deg_to_rad(20.0)
+	var expected_yaw: float = scene.camera_rig.yaw
+	var expected_pitch: float = scene.camera_rig.pitch
+	scene.camera_rig.toggle()
+	scene._update_camera_mode()
+	assert_almost_eq(scene.camera_rig.yaw, expected_yaw, 0.0001)
+	assert_almost_eq(scene.camera_rig.pitch, expected_pitch, 0.0001)
+
+func test_first_person_hides_local_visual() -> void:
+	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
+	scene._update_camera_mode()
+	assert_true(scene.player_visual.visible)
+	var head_mesh := scene.player_visual.get_node("Head") as MeshInstance3D
+	assert_eq(head_mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	assert_eq(scene.spring_arm.spring_length, 0.0)
+
+func test_move_command_does_not_rotate_camera_rig() -> void:
+	var yaw_before: float = scene.camera_rig.yaw
+	var pitch_before: float = scene.camera_rig.pitch
+	var command := MoveCommand.new()
+	command.direction = Vector2.RIGHT
+	command.intensity = 1.0
+	scene._command_bus.dispatch("move", command)
+	assert_almost_eq(scene.camera_rig.yaw, yaw_before, 0.0001)
+	assert_almost_eq(scene.camera_rig.pitch, pitch_before, 0.0001)
+
+func test_visual_boots_touch_ground_at_y_zero() -> void:
+	var left_boot := scene.player_visual.get_node("LeftLeg/Boot") as MeshInstance3D
+	var right_boot := scene.player_visual.get_node("RightLeg/Boot") as MeshInstance3D
+	var left_box := left_boot.mesh as BoxMesh
+	var right_box := right_boot.mesh as BoxMesh
+	var left_bottom: float = scene.player_visual.left_leg.position.y + left_boot.position.y - left_box.size.y * 0.5
+	var right_bottom: float = scene.player_visual.right_leg.position.y + right_boot.position.y - right_box.size.y * 0.5
+	assert_almost_eq(left_bottom, 0.0, 0.001)
+	assert_almost_eq(right_bottom, 0.0, 0.001)
+
+func test_first_person_camera_reaches_real_eye_height() -> void:
+	scene.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON)
+	scene._update_camera_mode()
+	scene._update_camera_follow(1.0)
+	assert_almost_eq(scene.camera_pivot.global_position.y, scene.player_body.global_position.y + 1.68, 0.001)
