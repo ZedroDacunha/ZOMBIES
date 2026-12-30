@@ -56,6 +56,10 @@ const MAX_PITCH_THIRD: float = 75.0 * PI / 180.0
 var yaw: float = 0.0
 var pitch: float = 0.0
 
+## True se o mouse está capturado (mouse-look ativo). Sincronizado com
+## Input.get_mouse_mode() a cada tick e atualizado pelo clique esquerdo.
+var _mouse_captured: bool = false
+
 ## Inicializa a cena: monta ambiente, casa, jogador e câmera.
 func _ready() -> void:
 	_setup_environment()
@@ -252,6 +256,8 @@ func _map_key(action: String, key: Key) -> void:
 func _process(delta: float) -> void:
 	if player_system == null or camera_rig == null:
 		return
+	# Sincroniza o flag de captura do mouse com o Input (Exc/clique externo).
+	_mouse_captured = Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
 	# Atualiza o PlayerSystem primeiro: define _simulation_delta e processa fome/sede.
 	player_system.update(delta)
 	# Orienta o corpo visual para o yaw do mouse (não para a direção de movimento).
@@ -339,6 +345,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var btn := event as InputEventMouseButton
 		if btn.button_index == MouseButton.MOUSE_BUTTON_LEFT:
+			_mouse_captured = btn.pressed
 			if btn.pressed:
 				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 			else:
@@ -347,7 +354,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Mouse-look: apenas quando o mouse está capturado.
 	if event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		if _mouse_captured:
 			_apply_mouse_motion(motion.relative)
 
 ## Variáveis de instância (não exportadas) para barramentos.

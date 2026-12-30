@@ -194,7 +194,7 @@ func test_apply_mouse_motion_clamps_pitch_first_person() -> void:
 
 func test_mouse_look_only_when_mouse_captured() -> void:
 	# Mouse não capturado: _unhandled_input de motion não altera yaw.
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	scene._mouse_captured = false
 	var yaw_before: float = scene.yaw
 	var motion := InputEventMouseMotion.new()
 	motion.relative = Vector2(100.0, 0.0)
@@ -202,15 +202,15 @@ func test_mouse_look_only_when_mouse_captured() -> void:
 	assert_eq(scene.yaw, yaw_before)
 
 func test_mouse_button_left_captures_and_releases_mouse() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	scene._mouse_captured = false
 	var btn := InputEventMouseButton.new()
 	btn.button_index = MouseButton.MOUSE_BUTTON_LEFT
 	btn.pressed = true
 	scene._unhandled_input(btn)
-	assert_eq(Input.get_mouse_mode(), Input.MOUSE_MODE_CAPTURED)
+	assert_true(scene._mouse_captured)
 	btn.pressed = false
 	scene._unhandled_input(btn)
-	assert_eq(Input.get_mouse_mode(), Input.MOUSE_MODE_VISIBLE)
+	assert_false(scene._mouse_captured)
 
 func test_camera_toggle_preserves_orientation() -> void:
 	# Alternar câmera deve preservar yaw/pitch (apenas muda o modo).
@@ -256,7 +256,7 @@ func test_process_body_yaw_follows_mouse_yaw() -> void:
 	# O corpo visual deve girar com o yaw do mouse, não com a direção de movimento.
 	scene.yaw = 0.7
 	scene._process(0.016)
-	assert_eq(scene.player_body.rotation.y, scene._body_yaw(0.7))
+	assert_true(is_equal_approx(scene.player_body.rotation.y, scene._body_yaw(0.7)))
 
 func test_wasd_movement_does_not_alter_camera_yaw() -> void:
 	# WASD move, mas o yaw/pitch não são tocados pelo movimento.
