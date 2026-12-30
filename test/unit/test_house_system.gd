@@ -26,7 +26,13 @@ func before_each() -> void:
 func after_each() -> void:
 	var dir := DirAccess.open("user://test_house_system")
 	if dir != null:
-		dir.remove_tree("user://test_house_system")
+		dir.list_dir_begin()
+		var file_name: String = dir.get_next()
+		while file_name != "":
+			if not dir.current_is_dir():
+				dir.remove(file_name)
+			file_name = dir.get_next()
+		dir.list_dir_end()
 	system = null
 	chunk_persistence = null
 	uuid_manager = null
@@ -43,10 +49,10 @@ func _make_descriptor(id: String = "casa_01") -> HouseDescriptor:
 	return d
 
 func test_setup_assigns_components() -> void:
-	assert_is_inst(system.plan_builder, HousePlanBuilder)
-	assert_is_inst(system.mesh_builder, HouseMeshBuilder)
-	assert_is_inst(system.chunk_persistence, ChunkPersistence)
-	assert_is_inst(system.uuid_manager, UuidManager)
+	assert_true(system.plan_builder is HousePlanBuilder)
+	assert_true(system.mesh_builder is HouseMeshBuilder)
+	assert_true(system.chunk_persistence is ChunkPersistence)
+	assert_true(system.uuid_manager is UuidManager)
 
 func test_derive_uuid_is_deterministic() -> void:
 	var u1: String = HouseDescriptor.derive_uuid("casa_01")
@@ -65,19 +71,19 @@ func test_derive_uuid_empty_for_empty_id() -> void:
 func test_create_house_returns_state() -> void:
 	var d := _make_descriptor()
 	var state: HouseState = system.create_house(d)
-	assert_is_inst(state, HouseState)
+	assert_true(state is HouseState)
 	assert_true(state.is_plan_generated())
 
 func test_create_house_generates_house_plan() -> void:
 	var d := _make_descriptor()
 	var state: HouseState = system.create_house(d)
-	assert_is_inst(state.house_plan, HousePlan)
+	assert_true(state.house_plan is HousePlan)
 	assert_true(state.house_plan.room_count() >= 4)
 
 func test_create_house_builds_node3d_scene() -> void:
 	var d := _make_descriptor()
 	var state: HouseState = system.create_house(d)
-	assert_is_inst(state.scene, Node3D)
+	assert_true(state.scene is Node3D)
 	assert_false(state.scene.get_children().is_empty())
 
 func test_create_house_sets_stable_uuid() -> void:
@@ -111,7 +117,7 @@ func test_get_house_returns_created() -> void:
 	var d := _make_descriptor("casa_09")
 	system.create_house(d)
 	var state: HouseState = system.get_house("casa_09")
-	assert_is_inst(state, HouseState)
+	assert_true(state is HouseState)
 
 func test_get_house_unknown_returns_null() -> void:
 	assert_null(system.get_house("nao_existe"))
