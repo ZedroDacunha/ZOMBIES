@@ -68,7 +68,7 @@ func test_far_entity_hidden_by_obstacle() -> void:
 	assert_false(anti_peek.is_visible(player_pos, 0.0, entity_pos))
 
 func test_no_occlusion_checker_assumes_clear() -> void:
-	anti_peek.occlusion_checker = null
+	anti_peek.occlusion_checker = Callable()
 	var player_pos := Vector2(10.0, 10.0)
 	var entity_pos := Vector2(20.0, 10.0)
 	assert_true(anti_peek.is_visible(player_pos, 0.0, entity_pos))
