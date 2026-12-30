@@ -6,10 +6,6 @@ on:
 
 jobs:
   test:
-    # Não roda no branch auxiliar de logs de diagnóstico (evitar loop).
-    if: github.ref != 'refs/heads/ci-smoke-logs'
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,19 +24,17 @@ jobs:
       - name: Run main scene smoke test
         run: |
           set -euo pipefail
-          LOG="smoke-test.log"
+          LOG="$(mktemp)"
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --quit-after 3 2>&1 | tee "$LOG"
           if grep -Eiq 'SCRIPT ERROR|Parse Error|Invalid access to property|Nonexistent function' "$LOG"; then
             echo "Erro ao iniciar a cena principal."
-            echo "=== LOG DO SMOKE TEST (para diagnóstico) ==="
-            cat "$LOG"
             exit 1
           fi
 
       - name: Run GUT tests
         run: |
           set -euo pipefail
-          LOG="gut-test.log"
+          LOG="$(mktemp)"
           ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
             -s res://addons/gut/gut_cmdln.gd \
             -gdir=res://test \
@@ -50,19 +44,4 @@ jobs:
           if grep -Eiq 'SCRIPT ERROR|Parse Error|Nothing was run|No test scripts found' "$LOG"; then
             echo "GUT encontrou erro de script ou não executou testes; falhando para evitar falso positivo."
             exit 1
-          fi
-
-      - name: Commit failure logs
-        if: failure()
-        run: |
-          set -euo pipefail
-          git config user.name "ci"
-          git config user.email "ci@example.com"
-          if [ -f smoke-test.log ]; then git add smoke-test.log; fi
-          if [ -f gut-test.log ]; then git add gut-test.log; fi
-          if git diff --cached --quiet; then
-            echo "Nenhum log para commitar."
-          else
-            git commit -m "ci(diag): logs de diagnóstico de falha"
-            git push --force origin HEAD:refs/heads/ci-smoke-logs
           fi
