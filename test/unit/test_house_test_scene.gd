@@ -252,10 +252,12 @@ func test_look_direction_first_person_uses_pitch() -> void:
 	var dir := scene._look_direction(scene.yaw, scene.pitch)
 	assert_true(dir.y > 0.0)  # inclinação vertical positiva
 
-func test_process_body_yaw_follows_mouse_yaw() -> void:
-	# O corpo visual deve girar com o yaw do mouse, não com a direção de movimento.
+func test_process_body_yaw_converges_to_mouse_yaw_when_idle() -> void:
+	# O corpo visual deve girar suavemente para o yaw do mouse quando parado.
+	# Com delta suficiente para convergir (t=1), o corpo atinge o yaw do mouse.
 	scene.yaw = 0.7
-	scene._process(0.016)
+	scene._process(1.0)
+	assert_true(is_equal_approx(scene._body_rotation, 0.7, 0.01))
 	assert_true(is_equal_approx(scene.player_body.rotation.y, scene._body_yaw(0.7)))
 
 func test_wasd_movement_does_not_alter_camera_yaw() -> void:
