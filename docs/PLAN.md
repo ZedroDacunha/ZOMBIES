@@ -619,6 +619,11 @@ por uma, com teste GUT ao final de cada grupo.
   `INVENTORY/inventory_visibility_changed` para integração futura.
 - O painel é apenas placeholder; `src/systems/inventory/` continua sem backend
   de itens, peso, volume ou recipientes.
+- Na cena de teste, o jogador nasce fora do lote, alinhado com o portão frontal.
+  `E` envia a intenção `interact` pelo CommandBus; o raycast valida alvo, distância
+  e oclusão antes de alternar portas articuladas ou portões deslizantes.
+- Ícones de vida, estamina e mochila são desenhados por `HudIcon` em geometria
+  vetorial, sem depender de glifos especiais ou da cobertura da fonte do sistema.
 
 ### Fase 2 — Um Quarteirão Real com Streaming
 - **Objetivo:** escalar para um pedaço de cidade real com streaming.

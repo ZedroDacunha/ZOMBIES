@@ -202,6 +202,11 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		pivot.name = "Door_%s" % str(door.get("uuid", "unknown"))
 		pivot.set_locked(false)
 		pivot.set_open(false)
+		pivot.interaction_offset = (
+			Vector3(width * 0.5, height * 0.5, 0.0)
+			if axis == 0
+			else Vector3(0.0, height * 0.5, width * 0.5)
+		)
 		if axis == 0:
 			pivot.position = Vector3(float(door.get("x", 0.0)) - width * 0.5, 0.0, float(door.get("z", 0.0)))
 		else:
@@ -284,40 +289,64 @@ func _build_windows(root: Node3D, plan: HousePlan) -> void:
 
 func _build_interactive_elements(root: Node3D, plan: HousePlan) -> void:
 	for element in plan.interactive_elements:
-		var node := Node3D.new()
-		node.name = "Elem_%s" % str(element.get("uuid", "unknown"))
-		node.position = Vector3(float(element.get("x", 0.0)), 0.0, float(element.get("z", 0.0)))
 		var element_type: String = str(element.get("type", ""))
+		var element_id: String = str(element.get("uuid", "unknown"))
+		var element_position := Vector3(
+			float(element.get("x", 0.0)),
+			0.0,
+			float(element.get("z", 0.0))
+		)
 		if element_type == "portao":
 			var params: Dictionary = element.get("params", {})
 			var width: float = float(params.get("width", 3.0))
 			var height: float = float(params.get("height", 2.0))
-			var gate := MeshInstance3D.new()
+			var gate := ProceduralGate.new()
+			gate.name = "Gate_%s" % element_id
+			gate.position = element_position
+			gate.slide_distance = width
+			gate.interaction_offset = Vector3(0.0, height * 0.5, 0.0)
+
+			var gate_mesh := MeshInstance3D.new()
+			gate_mesh.name = "GateLeaf"
 			var gate_box := BoxMesh.new()
 			gate_box.size = Vector3(width, height, 0.06)
-			gate.mesh = gate_box
-			gate.material_override = metal_material
-			gate.position.y = height * 0.5
-			node.add_child(gate)
+			gate_mesh.mesh = gate_box
+			gate_mesh.material_override = metal_material
+			gate_mesh.position.y = height * 0.5
+			gate.add_child(gate_mesh)
+
 			var gate_body := StaticBody3D.new()
+			gate_body.name = "GateCollision"
 			var gate_shape := BoxShape3D.new()
 			gate_shape.size = gate_box.size
 			var gate_collision := CollisionShape3D.new()
 			gate_collision.shape = gate_shape
 			gate_collision.position.y = height * 0.5
 			gate_body.add_child(gate_collision)
-			node.add_child(gate_body)
+			gate.add_child(gate_body)
+			root.add_child(gate)
 		elif element_type == "switch":
-			node.add_child(Marker3D.new())
+			var switch_node := Node3D.new()
+			switch_node.name = "Elem_%s" % element_id
+			switch_node.position = element_position
+			switch_node.add_child(Marker3D.new())
+			root.add_child(switch_node)
 		elif element_type == "guarda_corpo":
+			var guard_node := Node3D.new()
+			guard_node.name = "Elem_%s" % element_id
+			guard_node.position = element_position
 			var guard := MeshInstance3D.new()
 			var guard_box := BoxMesh.new()
-			guard_box.size = Vector3(float(element.get("params", {}).get("width", 3.0)), 1.0, 0.04)
+			guard_box.size = Vector3(
+				float(element.get("params", {}).get("width", 3.0)),
+				1.0,
+				0.04
+			)
 			guard.mesh = guard_box
 			guard.material_override = metal_material
 			guard.position.y = 0.5
-			node.add_child(guard)
-		root.add_child(node)
+			guard_node.add_child(guard)
+			root.add_child(guard_node)
 
 func _build_anchors(root: Node3D, plan: HousePlan) -> void:
 	for anchor in plan.anchors:
