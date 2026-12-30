@@ -39,7 +39,7 @@ func _build_humanoid() -> void:
 	var skin := _material(Color(0.66, 0.48, 0.36))
 	var dark := _material(Color(0.055, 0.05, 0.045))
 	var hair := _material(Color(0.09, 0.065, 0.045))
-	var backpack_mat := _material(Color(0.12, 0.16, 0.12))
+	var backpack_mat := _material(Color(0.20, 0.24, 0.17))
 
 	_make_part(self, "Pelvis", _capsule(0.19, 0.34), denim, Vector3(0.0, 0.77, 0.0))
 	_make_part(self, "Torso", _capsule(0.25, 0.62), olive, Vector3(0.0, 1.12, 0.0))
@@ -141,6 +141,26 @@ func _build_humanoid() -> void:
 	side_pocket_mesh.size = Vector3(0.085, 0.22, 0.12)
 	_make_part(self, "BackpackSidePocketLeft", side_pocket_mesh, trim, Vector3(-0.19, 1.12, 0.205))
 	_make_part(self, "BackpackSidePocketRight", side_pocket_mesh, trim, Vector3(0.19, 1.12, 0.205))
+
+	# Equipamento externo voltado para a câmera de terceira pessoa.
+	var backpack_trim := _material(Color(0.075, 0.09, 0.07))
+	var rear_strap_mesh := BoxMesh.new()
+	rear_strap_mesh.size = Vector3(0.045, 0.36, 0.025)
+	_make_part(self, "BackpackRearStrapLeft", rear_strap_mesh, backpack_trim, Vector3(-0.09, 1.16, 0.292))
+	_make_part(self, "BackpackRearStrapRight", rear_strap_mesh, backpack_trim, Vector3(0.09, 1.16, 0.292))
+	var rear_band_mesh := BoxMesh.new()
+	rear_band_mesh.size = Vector3(0.34, 0.045, 0.025)
+	_make_part(self, "BackpackCompressionBand", rear_band_mesh, backpack_trim, Vector3(0.0, 1.16, 0.30))
+	var rear_buckle_mesh := BoxMesh.new()
+	rear_buckle_mesh.size = Vector3(0.055, 0.05, 0.018)
+	_make_part(self, "BackpackRearBuckle", rear_buckle_mesh, metal, Vector3(0.0, 1.16, 0.319))
+	var bedroll_mesh := CylinderMesh.new()
+	bedroll_mesh.top_radius = 0.065
+	bedroll_mesh.bottom_radius = 0.065
+	bedroll_mesh.height = 0.38
+	bedroll_mesh.radial_segments = 10
+	var bedroll := _make_part(self, "BackpackBedroll", bedroll_mesh, trim, Vector3(0.0, 1.43, 0.235))
+	bedroll.rotation.z = PI * 0.5
 
 	# Cinto, joelheiras e acabamento das botas.
 	var belt_mesh := BoxMesh.new()
