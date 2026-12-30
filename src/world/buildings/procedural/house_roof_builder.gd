@@ -4,8 +4,10 @@ class_name HouseRoofBuilder
 extends RefCounted
 
 const EAVE_OVERHANG: float = 0.55
-const TILE_COURSE_STEP: float = 0.34
-const TILE_LENGTH: float = 0.46
+const TILE_COURSE_STEP: float = 0.32
+const TILE_ROW_STEP: float = 0.42
+const TILE_LENGTH: float = 0.50
+const TILE_RADIUS: float = 0.18
 
 func build(
 	root: Node3D,
@@ -40,8 +42,20 @@ func build(
 	var center_z: float = (roof_front + roof_back) * 0.5
 
 	_build_sealed_ceiling(root, plan, house_front, house_back, ceiling_material)
-	_build_sloped_underlay(root, "RoofUnderlayLeft", Vector3((left_eave_x + center_x) * 0.5, (eave_y + ridge_y) * 0.5, center_z), Vector3(slope_length, 0.08, roof_depth), pitch_angle, underlay_material)
-	_build_sloped_underlay(root, "RoofUnderlayRight", Vector3((right_eave_x + center_x) * 0.5, (eave_y + ridge_y) * 0.5, center_z), Vector3(slope_length, 0.08, roof_depth), -pitch_angle, underlay_material)
+	var ridge_overlap: float = 0.16
+	var left_center := Vector3(
+		(left_eave_x + center_x) * 0.5 + cos(pitch_angle) * ridge_overlap * 0.5,
+		(eave_y + ridge_y) * 0.5 + sin(pitch_angle) * ridge_overlap * 0.5,
+		center_z
+	)
+	var right_center := Vector3(
+		(right_eave_x + center_x) * 0.5 - cos(pitch_angle) * ridge_overlap * 0.5,
+		(eave_y + ridge_y) * 0.5 + sin(pitch_angle) * ridge_overlap * 0.5,
+		center_z
+	)
+	_build_sloped_underlay(root, "RoofUnderlayLeft", left_center, Vector3(slope_length + ridge_overlap, 0.08, roof_depth), pitch_angle, underlay_material)
+	_build_sloped_underlay(root, "RoofUnderlayRight", right_center, Vector3(slope_length + ridge_overlap, 0.08, roof_depth), -pitch_angle, underlay_material)
+	_build_ridge_closure(root, center_x, ridge_y - 0.045, center_z, roof_depth, underlay_material)
 	_build_gable(root, left_eave_x, right_eave_x, eave_y, center_x, ridge_y, house_front - 0.012, true, wall_material)
 	_build_gable(root, left_eave_x, right_eave_x, eave_y, center_x, ridge_y, house_back + 0.012, false, wall_material)
 	_build_tile_slope(root, "RoofTilesLeft", tile_material, left_eave_x, eave_y, center_x, ridge_y, roof_front, roof_depth, pitch_angle, true, plan.seed)
@@ -72,6 +86,16 @@ func _build_sealed_ceiling(root: Node3D, plan: HousePlan, front_z: float, back_z
 	body.position = center
 	body.add_child(collision)
 	root.add_child(body)
+
+func _build_ridge_closure(root: Node3D, center_x: float, center_y: float, center_z: float, roof_depth: float, material: StandardMaterial3D) -> void:
+	var closure := MeshInstance3D.new()
+	closure.name = "RoofRidgeClosure"
+	var box := BoxMesh.new()
+	box.size = Vector3(0.30, 0.14, roof_depth)
+	closure.mesh = box
+	closure.position = Vector3(center_x, center_y, center_z)
+	closure.material_override = material
+	root.add_child(closure)
 
 func _build_sloped_underlay(root: Node3D, node_name: String, position: Vector3, size: Vector3, slope: float, material: StandardMaterial3D) -> void:
 	var mesh_instance := MeshInstance3D.new()
@@ -127,10 +151,10 @@ func _build_tile_slope(
 	var rise: float = ridge_y - eave_y
 	var slope_length: float = sqrt(run * run + rise * rise)
 	var courses: int = int(ceil(slope_length / TILE_COURSE_STEP))
-	var columns: int = int(ceil(roof_depth / TILE_LENGTH))
+	var columns: int = maxi(1, int(ceil((roof_depth - TILE_ROW_STEP * 0.5) / TILE_ROW_STEP)))
 	var tile_mesh := CylinderMesh.new()
-	tile_mesh.top_radius = 0.105
-	tile_mesh.bottom_radius = 0.105
+	tile_mesh.top_radius = TILE_RADIUS
+	tile_mesh.bottom_radius = TILE_RADIUS
 	tile_mesh.height = TILE_LENGTH
 	tile_mesh.radial_segments = 8
 	tile_mesh.rings = 1
@@ -141,22 +165,24 @@ func _build_tile_slope(
 	multi.mesh = tile_mesh
 	multi.instance_count = courses * columns
 
-	var slope_rotation: float = pitch_angle if left_side else PI - pitch_angle
-	var tile_basis := Basis(Vector3.BACK, slope_rotation) * Basis(Vector3.RIGHT, PI * 0.5)
+	var tile_basis: Basis = _tile_surface_basis(pitch_angle, left_side)
+	var normal_x: float = -sin(pitch_angle) if left_side else sin(pitch_angle)
+	var normal_y: float = cos(pitch_angle)
+	var normal_offset: float = TILE_RADIUS * 0.82
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var index: int = 0
 	for course in courses:
 		var distance: float = minf((float(course) + 0.5) * TILE_COURSE_STEP, slope_length - 0.08)
 		var x: float
-		var y: float = eave_y + (distance / slope_length) * rise + 0.075
+		var y: float = eave_y + (distance / slope_length) * rise + normal_y * normal_offset
 		if left_side:
-			x = eave_x + (distance / slope_length) * run
+			x = eave_x + (distance / slope_length) * run + normal_x * normal_offset
 		else:
-			x = eave_x - (distance / slope_length) * run
-		var stagger: float = TILE_LENGTH * 0.5 if course % 2 == 1 else 0.0
+			x = eave_x - (distance / slope_length) * run + normal_x * normal_offset
+		var stagger: float = TILE_ROW_STEP * 0.5 if course % 2 == 1 else 0.0
 		for column in columns:
-			var z: float = roof_front + TILE_LENGTH * 0.5 + float(column) * TILE_LENGTH + stagger
+			var z: float = roof_front + TILE_ROW_STEP * 0.5 + float(column) * TILE_ROW_STEP + stagger
 			var transform := Transform3D(tile_basis, Vector3(x, y, z))
 			multi.set_instance_transform(index, transform)
 			var shade: float = rng.randf_range(0.88, 1.05)
@@ -170,6 +196,10 @@ func _build_tile_slope(
 	instance.material_override = material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(instance)
+
+func _tile_surface_basis(pitch_angle: float, left_side: bool) -> Basis:
+	var slope_rotation: float = pitch_angle if left_side else -pitch_angle
+	return Basis(Vector3.BACK, slope_rotation) * Basis(Vector3.RIGHT, PI * 0.5)
 
 func _build_ridge_cap(root: Node3D, material: StandardMaterial3D, x: float, y: float, z: float, length: float) -> void:
 	var ridge_mesh := CylinderMesh.new()
