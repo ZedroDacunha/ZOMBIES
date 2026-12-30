@@ -231,7 +231,6 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		pivot.set_open(false)
 		if str(door.get("type", "")) == "entrance":
 			pivot.open_angle_degrees = -95.0
-		pivot.position.y = door_floor_offset
 		pivot.interaction_offset = (
 			Vector3(width * 0.5, height * 0.5, 0.0)
 			if axis == 0
@@ -241,6 +240,9 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 			pivot.position = Vector3(float(door.get("x", 0.0)) - width * 0.5, 0.0, float(door.get("z", 0.0)))
 		else:
 			pivot.position = Vector3(float(door.get("x", 0.0)), 0.0, float(door.get("z", 0.0)) - width * 0.5)
+		# Aplica a elevação depois de definir X/Z; caso contrário o Vector3 acima
+		# sobrescreve o deslocamento e deixa a folha enterrada no piso acabado.
+		pivot.position.y = door_floor_offset
 		var leaf := MeshInstance3D.new()
 		leaf.name = "DoorLeaf"
 		var box := BoxMesh.new()
