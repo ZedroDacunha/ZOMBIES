@@ -16,10 +16,11 @@ func before_each() -> void:
 	scene.house_seed = 42
 	scene.building_id = "casa_teste_01"
 	scene.player_start = Vector2(6.0, 7.0)
-	scene._ready()
+	add_child(scene)
 
 func after_each() -> void:
 	if scene != null and is_instance_valid(scene):
+		remove_child(scene)
 		scene.queue_free()
 	scene = null
 	# Limpa saves de teste
