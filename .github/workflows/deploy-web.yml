@@ -102,6 +102,12 @@ jobs:
             exit 1
           fi
 
+      - name: Upload Pages artifact
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
   deploy:
     needs: export
     if: success() && github.event_name != 'pull_request'
