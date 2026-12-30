@@ -179,9 +179,9 @@ func test_create_house_different_seeds_produce_different_plans() -> void:
 
 func test_create_house_sobrado_uses_sobrado_plan() -> void:
 	var d := _make_descriptor("sobrado_1")
-	d.typology = InteriorGenerator.Typology.SOBRADINHO_2_ANDARES
+	d.typology = InteriorGenerator.Typology.SOBRADINHO
 	var state: HouseState = system.create_house(d)
-	assert_eq(state.house_plan.typology, HousePlan.Typology.SOBRADINHO_2_ANDARES)
+	assert_eq(state.house_plan.typology, HousePlan.Typology.SOBRADO_2_ANDARES)
 
 func test_house_plan_elements_have_uuids() -> void:
 	var d := _make_descriptor()
