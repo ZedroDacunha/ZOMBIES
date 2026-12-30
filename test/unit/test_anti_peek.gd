@@ -2,12 +2,19 @@
 extends "res://addons/gut/test.gd"
 
 var anti_peek: AntiPeekSystem
+var generated_entities: Array[Node3D] = []
 
 func before_each() -> void:
 	anti_peek = AntiPeekSystem.new()
 	anti_peek.is_third_person = true
 
 func after_each() -> void:
+	for entity in generated_entities:
+		if is_instance_valid(entity):
+			if entity.get_parent() == self:
+				remove_child(entity)
+			entity.free()
+	generated_entities.clear()
 	anti_peek = null
 
 func _player_position() -> Vector3:
@@ -75,6 +82,10 @@ func test_filter_visible_returns_only_valid_visible_entities() -> void:
 	clear_target.position = Vector3(0.0, 1.0, -5.0)
 	var rear_target := Node3D.new()
 	rear_target.position = Vector3(0.0, 1.0, 5.0)
+	add_child(clear_target)
+	add_child(rear_target)
+	generated_entities.append(clear_target)
+	generated_entities.append(rear_target)
 	var entities: Array[Node3D] = [clear_target, rear_target]
 	anti_peek.occlusion_checker = func(origin: Vector3, target: Vector3, target_rid: RID) -> bool:
 		return true
@@ -86,5 +97,3 @@ func test_filter_visible_returns_only_valid_visible_entities() -> void:
 	)
 	assert_eq(visible.size(), 1)
 	assert_eq(visible[0], clear_target)
-	clear_target.free()
-	rear_target.free()
