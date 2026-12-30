@@ -4,9 +4,6 @@ on:
   push:
   pull_request:
 
-permissions:
-  contents: write
-
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -48,25 +45,3 @@ jobs:
             echo "GUT encontrou erro de script ou não executou testes; falhando para evitar falso positivo."
             exit 1
           fi
-
-      - name: Diagnose (commit log)
-        if: always()
-        run: |
-          set -euo pipefail
-          LOG="$(mktemp)"
-          ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
-            -s res://addons/gut/gut_cmdln.gd \
-            -gdir=res://test \
-            -ginclude_subdirs \
-            -gexit \
-            -glog=3 2>&1 | tee "$LOG" || true
-          {
-            echo "=== GUT DIAG START ==="
-            cat "$LOG"
-            echo "=== GUT DIAG END ==="
-          } > ci-gut-diag.log
-          git config user.email "ci@example.com"
-          git config user.name "CI Diag"
-          git add ci-gut-diag.log
-          git commit -m "ci: diagnostic gut log" || true
-          git push origin HEAD:"${GITHUB_REF#refs/heads/}" || true
