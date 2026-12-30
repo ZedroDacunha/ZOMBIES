@@ -58,29 +58,63 @@ func _build_boundary_wall_caps_and_piers(root: Node3D, plan: HousePlan, material
 			pier_index += 1
 
 func _build_house_plinths(root: Node3D, plan: HousePlan, material: StandardMaterial3D) -> void:
+	var plinth_index: int = 0
 	for wall: Dictionary in plan.interior_walls:
-		var wall_type: String = str(wall.get("type", ""))
-		if wall_type not in ["facade", "rear", "left", "right"]:
+		if str(wall.get("type", "")) not in ["facade", "rear", "left", "right"]:
 			continue
-		var x: float = float(wall.get("x", 0.0))
-		var z: float = float(wall.get("z", 0.0))
-		var width: float = float(wall.get("width", 0.2))
-		var depth: float = float(wall.get("depth", 0.2))
-		var band_size: Vector3
-		var band_position: Vector3
-		if wall_type == "facade":
-			band_size = Vector3(width, 0.24, 0.08)
-			band_position = Vector3(x + width * 0.5, 0.18, z - 0.045)
-		elif wall_type == "rear":
-			band_size = Vector3(width, 0.24, 0.08)
-			band_position = Vector3(x + width * 0.5, 0.18, z + depth + 0.045)
-		elif wall_type == "left":
-			band_size = Vector3(0.08, 0.24, depth)
-			band_position = Vector3(x - 0.045, 0.18, z + depth * 0.5)
-		else:
-			band_size = Vector3(0.08, 0.24, depth)
-			band_position = Vector3(x + width + 0.045, 0.18, z + depth * 0.5)
-		_add_box(root, "HouseDampProofPlinth", band_size, band_position, material)
+		var u_min: float = HouseWallGeometry.u_start(wall)
+		var u_max: float = u_min + HouseWallGeometry.u_length(wall)
+		var axis: int = HouseWallGeometry.wall_axis(wall)
+		var coordinate: float = float(wall.get("z", 0.0)) if axis == 0 else float(wall.get("x", 0.0))
+		var tolerance: float = HouseWallGeometry.wall_thickness(wall) * 0.5 + 0.025
+		var openings: Array[Dictionary] = []
+		for door: Dictionary in plan.doors:
+			if int(door.get("axis", -1)) != axis:
+				continue
+			if absf(float(door.get("z" if axis == 0 else "x", 0.0)) - coordinate) > tolerance:
+				continue
+			var center_u: float = float(door.get("x", 0.0)) if axis == 0 else float(door.get("z", 0.0))
+			var half_width: float = float(door.get("width", 0.9)) * 0.5
+			openings.append({"start": center_u - half_width, "end": center_u + half_width})
+		openings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["start"]) < float(b["start"]))
+
+		var cursor: float = u_min
+		for opening: Dictionary in openings:
+			var opening_start: float = clampf(float(opening["start"]), u_min, u_max)
+			var opening_end: float = clampf(float(opening["end"]), u_min, u_max)
+			if opening_end <= opening_start:
+				continue
+			if opening_start > cursor + 0.001:
+				_add_plinth_segment(root, wall, cursor, opening_start, material, plinth_index)
+				plinth_index += 1
+			cursor = maxf(cursor, opening_end)
+		if cursor < u_max - 0.001:
+			_add_plinth_segment(root, wall, cursor, u_max, material, plinth_index)
+			plinth_index += 1
+
+func _add_plinth_segment(
+	root: Node3D,
+	wall: Dictionary,
+	u_min: float,
+	u_max: float,
+	material: StandardMaterial3D,
+	index: int
+) -> void:
+	var wall_t: float = HouseWallGeometry.wall_thickness(wall)
+	HouseWallGeometry.place_box_from_bounds(
+		root,
+		"HouseDampProofPlinth_%03d" % index,
+		wall,
+		u_min,
+		u_max,
+		0.06,
+		0.30,
+		wall_t * 0.5 - 0.002,
+		wall_t * 0.5 + 0.060,
+		material,
+		false,
+		false
+	)
 
 func _build_veranda(root: Node3D, plan: HousePlan, concrete: StandardMaterial3D, wood: StandardMaterial3D) -> void:
 	var veranda_width: float = plan.lot_width - 1.0
@@ -143,7 +177,8 @@ func _build_facade_fixtures(root: Node3D, plan: HousePlan, metal: StandardMateri
 		_add_box(root, "BathroomVentSlat", Vector3(0.055, 0.025, 0.40), Vector3(plan.lot_width - 0.04, 2.06 + float(slat) * 0.08, 9.15), metal)
 
 func _build_entry_approach(root: Node3D, concrete: StandardMaterial3D) -> void:
-	# A calçada termina do lado de fora do muro frontal, no mesmo nível do terreno.
+	# Passeio externo contínuo; a soleira específica de cada vão é gerada
+	# pelo HouseMeshBuilder com a mesma referência local u/y/n da parede.
 	_add_box_with_collision(root, "FrontWalkway", Vector3(2.60, 0.08, 2.60), Vector3(6.0, 0.0, -1.10), concrete)
 	var joint_material := StandardMaterial3D.new()
 	joint_material.albedo_color = Color(0.25, 0.25, 0.23, 1.0)
@@ -153,7 +188,7 @@ func _build_entry_approach(root: Node3D, concrete: StandardMaterial3D) -> void:
 	for x_position: float in [4.70, 7.30]:
 		_add_box_with_collision(root, "WalkwayCurb", Vector3(0.10, 0.10, 2.60), Vector3(x_position, 0.05, -1.10), concrete)
 
-	# Rampa começa no passeio (Y=0.04) e termina nivelada com a varanda (Y=0.14).
+	# Rampa termina no nível do piso elevado da varanda, sem degrau vertical.
 	var ramp_angle: float = -atan(0.10 / 0.80)
 	_add_rotated_box_with_collision(
 		root,
@@ -163,26 +198,6 @@ func _build_entry_approach(root: Node3D, concrete: StandardMaterial3D) -> void:
 		Vector3(ramp_angle, 0.0, 0.0),
 		concrete
 	)
-
-	# Soleira contínua: cobre o intervalo de 30 cm entre a varanda e a fachada.
-	var threshold := MeshInstance3D.new()
-	threshold.name = "EntryThreshold"
-	var threshold_mesh := BoxMesh.new()
-	threshold_mesh.size = Vector3(1.10, 0.012, 0.65)
-	threshold.mesh = threshold_mesh
-	threshold.position = Vector3(4.2, 0.156, 3.20)
-	threshold.material_override = concrete
-	root.add_child(threshold)
-
-	var threshold_body := StaticBody3D.new()
-	threshold_body.name = "EntryThresholdCollision"
-	var threshold_shape := BoxShape3D.new()
-	threshold_shape.size = Vector3(1.10, 0.19, 0.65)
-	var threshold_collision := CollisionShape3D.new()
-	threshold_collision.shape = threshold_shape
-	threshold_body.position = Vector3(4.2, 0.045, 3.20)
-	threshold_body.add_child(threshold_collision)
-	root.add_child(threshold_body)
 
 func _build_front_yard_patches(root: Node3D, soil: StandardMaterial3D) -> void:
 	for patch_index: int in 6:

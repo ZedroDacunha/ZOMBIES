@@ -124,6 +124,15 @@ func _apply_persisted_interactables(state: HouseState) -> void:
 	if root == null or state.building_persistence == null:
 		return
 	for candidate: Node in root.find_children("*", "Node3D", true, false):
+		if candidate is ProceduralWindow:
+			var window := candidate as ProceduralWindow
+			var window_state: Dictionary = state.building_persistence.get_element_state(
+				"janela",
+				window.persistent_uuid
+			)
+			if not window_state.is_empty():
+				window.set_broken(bool(window_state.get("broken", false)))
+			continue
 		if not candidate is ProceduralInteractable:
 			continue
 		var interactable := candidate as ProceduralInteractable
@@ -143,6 +152,14 @@ func _capture_interactable_states(state: HouseState) -> void:
 	if root == null or state.building_persistence == null:
 		return
 	for candidate: Node in root.find_children("*", "Node3D", true, false):
+		if candidate is ProceduralWindow:
+			var window := candidate as ProceduralWindow
+			state.building_persistence.update_element_by_uuid(
+				"janela",
+				window.persistent_uuid,
+				{"broken": window.is_broken}
+			)
+			continue
 		if not candidate is ProceduralInteractable:
 			continue
 		var interactable := candidate as ProceduralInteractable

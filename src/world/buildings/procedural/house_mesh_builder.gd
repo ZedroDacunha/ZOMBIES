@@ -18,13 +18,23 @@ func _init() -> void:
 func _ensure_materials(seed: int) -> void:
 	if wall_material == null:
 		wall_material = HouseSurfaceFactory.create_surface(seed, HouseSurfaceFactory.SurfaceKind.PLASTER)
+	# A escala de amostragem fica contínua em metros; 0.125 evita repetir a
+	# textura não tileável dentro do trecho principal da fachada (8 m por tile).
+	wall_material.uv1_scale = Vector3(0.125, 0.125, 1.0)
 	if floor_material == null:
 		floor_material = HouseSurfaceFactory.create_surface(seed + 11, HouseSurfaceFactory.SurfaceKind.CERAMIC)
 	if roof_material == null:
 		roof_material = HouseSurfaceFactory.create_surface(seed + 23, HouseSurfaceFactory.SurfaceKind.TERRACOTTA)
 	if glass_material == null:
-		glass_material = _make_material(Color(0.48, 0.68, 0.76, 0.32), 0.12)
+		glass_material = _make_material(Color(0.66, 0.82, 0.88, 0.24), 0.08)
 		glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass_material.metallic = 0.12
+		glass_material.clearcoat_enabled = true
+		glass_material.clearcoat = 0.65
+		glass_material.clearcoat_roughness = 0.07
+		glass_material.rim_enabled = true
+		glass_material.rim = 0.28
+		glass_material.rim_tint = 0.82
 	if metal_material == null:
 		metal_material = HouseSurfaceFactory.create_surface(seed + 37, HouseSurfaceFactory.SurfaceKind.METAL)
 	if trim_material == null:
@@ -74,9 +84,19 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 			front_z = float(wall.get("z", front_z))
 		elif wall_type == "rear":
 			back_z = float(wall.get("z", back_z)) + float(wall.get("depth", 0.2))
-	var foundation_size := Vector3(plan.lot_width - 0.4, 0.19, back_z - front_z)
-	var foundation_center := Vector3(plan.lot_width * 0.5, 0.045, (front_z + back_z) * 0.5)
-	_add_floor_box(root, "HouseFoundation", foundation_size, foundation_center, concrete_material, true)
+	var foundation_width: float = plan.lot_width - 0.4
+	var foundation_depth: float = back_z - front_z
+	var foundation_center_x: float = plan.lot_width * 0.5
+	var foundation_center_z: float = (front_z + back_z) * 0.5
+	_add_floor_box_with_separate_collision(
+		root,
+		"HouseFoundation",
+		Vector3(foundation_width, 0.184, foundation_depth),
+		Vector3(foundation_center_x, 0.042, foundation_center_z),
+		Vector3(foundation_width, 0.19, foundation_depth),
+		Vector3(foundation_center_x, 0.045, foundation_center_z),
+		concrete_material
+	)
 
 	for room: Dictionary in plan.rooms:
 		var width: float = float(room.get("width", 1.0))
@@ -84,11 +104,46 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 		var level: float = float(room.get("floor_level", 0.0))
 		var room_name: String = str(room.get("name", "room"))
 		var floor_size := Vector3(width, 0.012, depth)
-		var floor_position := Vector3(float(room.get("x", 0.0)) + width * 0.5, level + 0.156, float(room.get("z", 0.0)) + depth * 0.5)
+		var floor_position := Vector3(float(room.get("x", 0.0)) + width * 0.5, level + 0.134, float(room.get("z", 0.0)) + depth * 0.5)
 		_add_floor_box(root, room_name, floor_size, floor_position, floor_material, false)
 		if room_name == "varanda":
-			var porch_foundation := Vector3(width, 0.19, depth)
-			_add_floor_box(root, "VerandaFoundation", porch_foundation, Vector3(floor_position.x, 0.045, floor_position.z), concrete_material, true)
+			_add_floor_box_with_separate_collision(
+				root,
+				"VerandaFoundation",
+				Vector3(width, 0.184, depth),
+				Vector3(floor_position.x, 0.042, floor_position.z),
+				Vector3(width, 0.19, depth),
+				Vector3(floor_position.x, 0.045, floor_position.z),
+				concrete_material
+			)
+
+func _add_floor_box_with_separate_collision(
+	root: Node3D,
+	node_name: String,
+	visual_size: Vector3,
+	visual_position: Vector3,
+	collision_size: Vector3,
+	collision_position: Vector3,
+	material: Material
+) -> void:
+	var floor := MeshInstance3D.new()
+	floor.name = "Floor_%s" % node_name
+	var box := BoxMesh.new()
+	box.size = visual_size
+	floor.mesh = box
+	floor.position = visual_position
+	floor.material_override = material
+	root.add_child(floor)
+
+	var body := StaticBody3D.new()
+	body.name = "FloorCollision_%s" % node_name
+	var shape := BoxShape3D.new()
+	shape.size = collision_size
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	body.position = collision_position
+	body.add_child(collision)
+	root.add_child(body)
 
 func _add_floor_box(root: Node3D, node_name: String, size: Vector3, position: Vector3, material: Material, with_collision: bool) -> void:
 	var floor := MeshInstance3D.new()
@@ -158,7 +213,7 @@ func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) 
 		if absf(coordinate - wall_position) > thickness + 0.08:
 			continue
 		var center: float = float(window.get("x", 0.0)) if horizontal else float(window.get("z", 0.0))
-		var sill: float = float(window.get("sill_height", 0.9))
+		var sill: float = float(window.get("sill_height", 0.9)) + door_floor_offset
 		openings.append({"start": center - float(window.get("width", 1.0)) * 0.5, "end": center + float(window.get("width", 1.0)) * 0.5, "bottom": sill, "top": sill + float(window.get("height", 1.2)), "kind": "window"})
 	openings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["start"]) < float(b["start"]))
 
@@ -183,12 +238,21 @@ func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) 
 func _add_wall_segment(root: Node3D, wall: Dictionary, axis: int, start: float, finish: float, bottom: float, top: float, material: StandardMaterial3D) -> void:
 	if finish - start <= 0.001 or top - bottom <= 0.001:
 		return
-	var horizontal: bool = axis == 0
-	var x: float = (start + finish) * 0.5 if horizontal else float(wall.get("x", 0.0)) + float(wall.get("width", 0.2)) * 0.5
-	var z: float = float(wall.get("z", 0.0)) + float(wall.get("depth", 0.2)) * 0.5 if horizontal else (start + finish) * 0.5
-	var thickness: float = float(wall.get("depth", 0.2)) if horizontal else float(wall.get("width", 0.2))
-	var size := Vector3(finish - start, top - bottom, thickness) if horizontal else Vector3(thickness, top - bottom, finish - start)
-	_add_box_with_collision(root, size, Vector3(x, (top + bottom) * 0.5, z), material, "WallSegment")
+	var thickness: float = HouseWallGeometry.wall_thickness(wall)
+	HouseWallGeometry.place_box_from_bounds(
+		root,
+		"WallSegment_%03d" % root.get_child_count(),
+		wall,
+		start,
+		finish,
+		bottom,
+		top,
+		-thickness * 0.5,
+		thickness * 0.5,
+		material,
+		true,
+		true
+	)
 
 func _add_wall_box(root: Node3D, x: float, z: float, width: float, depth: float, height: float, bottom: float, material: StandardMaterial3D, node_name: String) -> void:
 	_add_box_with_collision(root, Vector3(width, height, depth), Vector3(x + width * 0.5, bottom + height * 0.5, z + depth * 0.5), material, node_name)
@@ -217,73 +281,351 @@ func _add_box_with_collision(root: Node3D, size: Vector3, position: Vector3, mat
 func _door_floor_offset(plan: HousePlan) -> float:
 	return 0.14 if plan.typology == HousePlan.Typology.CASA_TERREA else 0.0
 
+func _find_wall_for_opening(plan: HousePlan, axis: int, wall_coordinate: float) -> Dictionary:
+	for wall: Dictionary in plan.interior_walls:
+		if HouseWallGeometry.wall_axis(wall) != axis:
+			continue
+		var tolerance: float = HouseWallGeometry.wall_thickness(wall) * 0.5 + 0.025
+		if absf(wall_coordinate - HouseWallGeometry.wall_plane(wall)) <= tolerance:
+			return wall
+	return {}
+
 func _build_doors(root: Node3D, plan: HousePlan) -> void:
-	var door_floor_offset: float = _door_floor_offset(plan)
-	for door in plan.doors:
+	var floor_offset: float = _door_floor_offset(plan)
+	for door: Dictionary in plan.doors:
 		var width: float = float(door.get("width", 0.9))
 		var height: float = float(door.get("height", 2.1))
 		var axis: int = int(door.get("axis", 0))
+		var coordinate: float = float(door.get("z", 0.0)) if axis == 0 else float(door.get("x", 0.0))
+		var wall: Dictionary = _find_wall_for_opening(plan, axis, coordinate)
+		if wall.is_empty():
+			push_warning("HouseMeshBuilder: parede da porta %s não encontrada" % str(door.get("uuid", "")))
+			continue
+
+		var uuid: String = str(door.get("uuid", "unknown"))
+		var u_center: float = float(door.get("x", 0.0)) if axis == 0 else float(door.get("z", 0.0))
+		var u_min: float = u_center - width * 0.5
+		var u_max: float = u_center + width * 0.5
+		var wall_t: float = HouseWallGeometry.wall_thickness(wall)
+		var frame_width: float = 0.045
+		var leaf_top_clearance: float = 0.004
+		var leaf_base_clearance: float = 0.004
+		var leaf_side_clearance: float = 0.004
+		var leaf_height: float = height - frame_width - leaf_top_clearance - leaf_base_clearance
+		var leaf_width: float = width - 2.0 * (frame_width + leaf_side_clearance)
+		var u_sign: float = HouseWallGeometry.local_u_sign(wall)
+		var hinge_u: float = u_min + frame_width + leaf_side_clearance if u_sign > 0.0 else u_max - frame_width - leaf_side_clearance
+		var far_u: float = hinge_u + u_sign * leaf_width
+		var leaf_u_min: float = minf(hinge_u, far_u)
+		var leaf_u_max: float = maxf(hinge_u, far_u)
+		var leaf_y_min: float = floor_offset + leaf_base_clearance
+		var leaf_y_max: float = floor_offset + height - frame_width - leaf_top_clearance
+		var inward_depth: float = 0.045
+
+		# A folha e o corpo físico compartilham exatamente o mesmo pivô de dobradiça.
 		var pivot := ProceduralDoor.new()
-		pivot.name = "Door_%s" % str(door.get("uuid", "unknown"))
+		pivot.name = "Door_%s" % uuid
 		pivot.persistent_type = "porta"
-		pivot.persistent_uuid = str(door.get("uuid", ""))
+		pivot.persistent_uuid = uuid
+		pivot.closed_rotation_y = HouseWallGeometry.local_yaw(wall)
+		pivot.rotation.y = pivot.closed_rotation_y
+		pivot.open_angle_degrees = -95.0
+		pivot.interaction_offset = Vector3(
+			leaf_width * 0.5,
+			(leaf_y_min + leaf_y_max) * 0.5 - floor_offset,
+			0.0
+		)
+		pivot.position = HouseWallGeometry.to_world(wall, hinge_u, floor_offset, 0.0)
+		pivot.set_meta("door_uuid", uuid)
+		pivot.set_meta("opening_u_min", u_min)
+		pivot.set_meta("opening_u_max", u_max)
+		pivot.set_meta("opening_y_min", floor_offset)
+		pivot.set_meta("opening_y_max", floor_offset + height)
+		pivot.set_meta("hinge_u", hinge_u)
+		pivot.set_meta("leaf_u_min", leaf_u_min)
+		pivot.set_meta("leaf_u_max", leaf_u_max)
+		pivot.set_meta("wall_axis", axis)
+		pivot.set_meta("wall_type", str(wall.get("type", "")))
 		pivot.set_locked(false)
 		pivot.set_open(false)
-		if str(door.get("type", "")) == "entrance":
-			pivot.open_angle_degrees = -95.0
-		pivot.interaction_offset = (
-			Vector3(width * 0.5, height * 0.5, 0.0)
-			if axis == 0
-			else Vector3(0.0, height * 0.5, width * 0.5)
+
+		# Folha de madeira com folga de 4 mm, encaixada entre os montantes.
+		var leaf := HouseWallGeometry.place_local_box_from_bounds(
+			pivot, "DoorLeaf", wall, hinge_u, floor_offset, 0.0,
+			leaf_u_min, leaf_u_max, leaf_y_min, leaf_y_max,
+			-inward_depth * 0.5, inward_depth * 0.5, wood_material
 		)
-		if axis == 0:
-			pivot.position = Vector3(float(door.get("x", 0.0)) - width * 0.5, 0.0, float(door.get("z", 0.0)))
-		else:
-			pivot.position = Vector3(float(door.get("x", 0.0)), 0.0, float(door.get("z", 0.0)) - width * 0.5)
-		# Aplica a elevação depois de definir X/Z; caso contrário o Vector3 acima
-		# sobrescreve o deslocamento e deixa a folha enterrada no piso acabado.
-		pivot.position.y = door_floor_offset
-		var leaf := MeshInstance3D.new()
-		leaf.name = "DoorLeaf"
-		var box := BoxMesh.new()
-		box.size = Vector3(width, height, 0.045) if axis == 0 else Vector3(0.045, height, width)
-		leaf.mesh = box
-		leaf.material_override = wood_material
-		leaf.position = Vector3(width * 0.5, height * 0.5, 0.0) if axis == 0 else Vector3(0.0, height * 0.5, width * 0.5)
-		pivot.add_child(leaf)
-		var frame := _make_door_frame(width, height, axis)
-		frame.position.y = door_floor_offset
-		pivot.add_child(frame)
-		var body := StaticBody3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = box.size
-		var collision := CollisionShape3D.new()
-		collision.shape = shape
-		collision.position = leaf.position
-		body.add_child(collision)
-		pivot.add_child(body)
+		if leaf != null:
+			leaf.set_meta("door_uuid", uuid)
+			leaf.set_meta("leaf_width", leaf_width)
+			leaf.set_meta("leaf_height", leaf_height)
+
+		_build_door_panels(pivot, wall, hinge_u, floor_offset, leaf_u_min, leaf_u_max, leaf_y_min, leaf_y_max, inward_depth)
+		_build_door_hardware(pivot, wall, hinge_u, floor_offset, leaf_u_min, leaf_u_max, leaf_y_min, leaf_y_max, inward_depth)
+
+		var door_body := AnimatableBody3D.new()
+		door_body.name = "DoorCollision"
+		door_body.sync_to_physics = true
+		door_body.collision_layer = 1
+		door_body.collision_mask = 1
+		var actual_leaf_height: float = leaf_y_max - leaf_y_min
+		var door_shape := BoxShape3D.new()
+		door_shape.size = Vector3(leaf_width, actual_leaf_height, inward_depth)
+		var door_collision := CollisionShape3D.new()
+		door_collision.name = "DoorLeafCollisionShape"
+		door_collision.shape = door_shape
+		door_collision.position = Vector3(
+			leaf_width * 0.5,
+			(leaf_y_min + leaf_y_max) * 0.5 - floor_offset,
+			0.0
+		)
+		door_body.add_child(door_collision)
+		pivot.add_child(door_body)
 		root.add_child(pivot)
 
-func _make_door_frame(width: float, height: float, axis: int) -> Node3D:
-	var frame := Node3D.new()
-	frame.name = "DoorFrame"
-	var horizontal := axis == 0
-	for side in [-1.0, 1.0]:
-		var post := MeshInstance3D.new()
-		var post_box := BoxMesh.new()
-		post_box.size = Vector3(0.07, height, 0.10) if horizontal else Vector3(0.10, height, 0.07)
-		post.mesh = post_box
-		post.material_override = concrete_material
-		post.position = Vector3(width * 0.5 + side * width * 0.5, height * 0.5, 0.0) if horizontal else Vector3(0.0, height * 0.5, width * 0.5 + side * width * 0.5)
-		frame.add_child(post)
-	var lintel := MeshInstance3D.new()
-	var lintel_box := BoxMesh.new()
-	lintel_box.size = Vector3(width + 0.07, 0.08, 0.10) if horizontal else Vector3(0.10, 0.08, width + 0.07)
-	lintel.mesh = lintel_box
-	lintel.material_override = concrete_material
-	lintel.position.y = height - 0.04
-	frame.add_child(lintel)
-	return frame
+		_build_door_static_frame(root, wall, uuid, u_min, u_max, floor_offset, height, frame_width)
+		var threshold_name: String = "EntryThreshold" if str(door.get("type", "")) == "entrance" else "DoorThreshold_%s" % uuid
+		# Soleira visível flush com o piso acabado: 22 mm sobre a cota da fundação.
+		HouseWallGeometry.place_box_from_bounds(
+			root, threshold_name, wall,
+			u_min - 0.03, u_max + 0.03,
+			floor_offset - 0.022, floor_offset,
+			-wall_t * 0.5, wall_t * 0.5 + 0.30,
+			concrete_material, false, false
+		)
+		if str(door.get("type", "")) == "entrance":
+			# A soleira prolonga a fundação por 30 cm, ligando a varanda à parede.
+			# A superfície superior coincide com Y=floor_offset; o collider
+			# encosta na fundação interna e na plataforma da varanda.
+			HouseWallGeometry.place_box_from_bounds(
+				root, "EntryThresholdBase", wall,
+				u_min - 0.03, u_max + 0.03,
+				-0.05, floor_offset - 0.006,
+				wall_t * 0.5, wall_t * 0.5 + 0.30,
+				concrete_material, false, false
+			)
+			HouseWallGeometry.add_collision_from_bounds(
+				root, "EntryThresholdCollision", wall,
+				u_min - 0.03, u_max + 0.03,
+				-0.05, floor_offset,
+				wall_t * 0.5, wall_t * 0.5 + 0.30
+			)
+
+func _build_door_static_frame(
+	root: Node3D,
+	wall: Dictionary,
+	uuid: String,
+	u_min: float,
+	u_max: float,
+	floor_y: float,
+	height: float,
+	frame_width: float
+) -> void:
+	var wall_t: float = HouseWallGeometry.wall_thickness(wall)
+	var frame_n_min: float = -wall_t * 0.5
+	var frame_n_max: float = wall_t * 0.5
+	HouseWallGeometry.place_box_from_bounds(
+		root, "DoorFrameLeft_%s" % uuid, wall,
+		u_min, u_min + frame_width, floor_y, floor_y + height - frame_width,
+		frame_n_min, frame_n_max, wood_material
+	)
+	HouseWallGeometry.place_box_from_bounds(
+		root, "DoorFrameRight_%s" % uuid, wall,
+		u_max - frame_width, u_max, floor_y, floor_y + height - frame_width,
+		frame_n_min, frame_n_max, wood_material
+	)
+	# Verga simétrica: centralizada e prolongada pela largura do frame em cada lado.
+	var header := HouseWallGeometry.place_box_from_bounds(
+		root, "DoorFrameHeader_%s" % uuid, wall,
+		u_min - frame_width, u_max + frame_width, floor_y + height - frame_width, floor_y + height,
+		frame_n_min, frame_n_max, wood_material
+	)
+	if header != null:
+		header.set_meta("opening_center_u", (u_min + u_max) * 0.5)
+		header.set_meta("opening_width", u_max - u_min)
+
+	# Alisares em relevo, com offset explícito nas duas faces da alvenaria.
+	var casing_width: float = 0.06
+	var casing_depth: float = 0.018
+	for face_index: int in 2:
+		var face_n: float = wall_t * 0.5 + 0.012 if face_index == 0 else -wall_t * 0.5 - 0.012
+		var casing_n_min: float = face_n - casing_depth * 0.5
+		var casing_n_max: float = face_n + casing_depth * 0.5
+		var side_suffix: String = "Outer" if face_index == 0 else "Inner"
+		for side_index: int in 2:
+			var casing_u_min: float = u_min - casing_width if side_index == 0 else u_max
+			var casing_u_max: float = u_min if side_index == 0 else u_max + casing_width
+			HouseWallGeometry.place_box_from_bounds(
+				root, "DoorArchitrave_%s_%s_%d" % [side_suffix, uuid, side_index], wall,
+				casing_u_min, casing_u_max, floor_y, floor_y + height,
+				casing_n_min, casing_n_max, trim_material
+			)
+		HouseWallGeometry.place_box_from_bounds(
+			root, "DoorArchitraveTop_%s_%s" % [side_suffix, uuid], wall,
+			u_min - casing_width, u_max + casing_width,
+			floor_y + height, floor_y + height + casing_width,
+			casing_n_min, casing_n_max, trim_material
+		)
+
+func _build_door_panels(
+	pivot: ProceduralDoor,
+	wall: Dictionary,
+	hinge_u: float,
+	floor_y: float,
+	leaf_u_min: float,
+	leaf_u_max: float,
+	leaf_y_min: float,
+	leaf_y_max: float,
+	leaf_depth: float
+) -> void:
+	var panel_material := wood_material.duplicate() as StandardMaterial3D
+	panel_material.albedo_color = Color(0.72, 0.66, 0.56, 1.0)
+	var panel_count_columns: int = 2
+	var panel_count_rows: int = 3
+	var horizontal_margin: float = 0.075
+	var vertical_margin: float = 0.075
+	var column_gap: float = 0.055
+	var row_gap: float = 0.055
+	var usable_width: float = leaf_u_max - leaf_u_min - horizontal_margin * 2.0 - column_gap
+	var usable_height: float = leaf_y_max - leaf_y_min - vertical_margin * 2.0 - row_gap * 2.0
+	var panel_width: float = usable_width / float(panel_count_columns)
+	var panel_height: float = usable_height / float(panel_count_rows)
+	for face_index: int in 2:
+		var face_n: float = leaf_depth * 0.5 + 0.003 if face_index == 0 else -leaf_depth * 0.5 - 0.003
+		var face_n_min: float = face_n - 0.003
+		var face_n_max: float = face_n + 0.003
+		for row_index: int in panel_count_rows:
+			for column_index: int in panel_count_columns:
+				var panel_u_min: float = leaf_u_min + horizontal_margin + float(column_index) * (panel_width + column_gap)
+				var panel_u_max: float = panel_u_min + panel_width
+				var panel_bottom: float = leaf_y_min + vertical_margin + float(row_index) * (panel_height + row_gap)
+				var panel_top: float = panel_bottom + panel_height
+				HouseWallGeometry.place_local_box_from_bounds(
+					pivot,
+					"DoorPanel_%d_%d_%d" % [face_index, row_index, column_index],
+					wall, hinge_u, floor_y, 0.0,
+					panel_u_min + 0.012, panel_u_max - 0.012,
+					panel_bottom + 0.012, panel_top - 0.012,
+					face_n_min, face_n_max, panel_material
+				)
+				_add_door_panel_moulding(
+					pivot, wall, hinge_u, floor_y,
+					panel_u_min, panel_u_max, panel_bottom, panel_top,
+					face_n_min, face_n_max,
+					"DoorPanelTrim_%d_%d_%d" % [face_index, row_index, column_index]
+				)
+
+func _add_door_panel_moulding(
+	pivot: ProceduralDoor,
+	wall: Dictionary,
+	hinge_u: float,
+	floor_y: float,
+	u_min: float,
+	u_max: float,
+	y_min: float,
+	y_max: float,
+	n_min: float,
+	n_max: float,
+	prefix: String
+) -> void:
+	var moulding_width: float = 0.012
+	var moulding_material := wood_material
+	for side_index: int in 2:
+		var side_u: float = u_min if side_index == 0 else u_max - moulding_width
+		var depth_offset: float = 0.002 if n_min > 0.0 else -0.002
+		HouseWallGeometry.place_local_box_from_bounds(
+			pivot, "%s_V_%d" % [prefix, side_index], wall, hinge_u, floor_y, 0.0,
+			side_u, side_u + moulding_width, y_min, y_max, n_min + depth_offset, n_max + depth_offset, moulding_material
+		)
+	for side_index: int in 2:
+		var side_y: float = y_min if side_index == 0 else y_max - moulding_width
+		var depth_offset: float = 0.002 if n_min > 0.0 else -0.002
+		HouseWallGeometry.place_local_box_from_bounds(
+			pivot, "%s_H_%d" % [prefix, side_index], wall, hinge_u, floor_y, 0.0,
+			u_min, u_max, side_y, side_y + moulding_width, n_min + depth_offset, n_max + depth_offset, moulding_material
+		)
+
+func _build_door_hardware(
+	pivot: ProceduralDoor,
+	wall: Dictionary,
+	hinge_u: float,
+	floor_y: float,
+	leaf_u_min: float,
+	leaf_u_max: float,
+	leaf_y_min: float,
+	leaf_y_max: float,
+	leaf_depth: float
+) -> void:
+	var barrel_mesh := CylinderMesh.new()
+	barrel_mesh.top_radius = 0.012
+	barrel_mesh.bottom_radius = 0.012
+	barrel_mesh.height = 0.11
+	barrel_mesh.radial_segments = 10
+	var hinge_heights: Array[float] = [floor_y + 0.20, floor_y + 1.05, floor_y + 1.90]
+	for hinge_index: int in hinge_heights.size():
+		var hinge_y: float = hinge_heights[hinge_index]
+		var barrel := MeshInstance3D.new()
+		barrel.name = "DoorHingeBarrel_%d" % hinge_index
+		barrel.mesh = barrel_mesh
+		barrel.position = Vector3(0.0, hinge_y - floor_y, 0.0)
+		barrel.material_override = metal_material
+		pivot.add_child(barrel)
+		for face_index: int in 2:
+			var face_n: float = leaf_depth * 0.5 + 0.004 if face_index == 0 else -leaf_depth * 0.5 - 0.004
+			var face_n_min: float = face_n - 0.003
+			var face_n_max: float = face_n + 0.003
+			HouseWallGeometry.place_local_box_from_bounds(
+				pivot, "DoorHingePlate_%d_%d" % [hinge_index, face_index],
+				wall, hinge_u, floor_y, 0.0,
+				hinge_u - 0.020, hinge_u + 0.020,
+				hinge_y - 0.050, hinge_y + 0.050,
+				face_n_min, face_n_max, metal_material
+			)
+
+	var u_sign: float = HouseWallGeometry.local_u_sign(wall)
+	var handle_u: float = leaf_u_max - 0.085 if u_sign > 0.0 else leaf_u_min + 0.085
+	var handle_y: float = floor_y + 1.00
+	for face_index: int in 2:
+		var face_n: float = leaf_depth * 0.5 + 0.006 if face_index == 0 else -leaf_depth * 0.5 - 0.006
+		HouseWallGeometry.place_local_box_from_bounds(
+			pivot, "DoorLockPlate_%d" % face_index,
+			wall, hinge_u, floor_y, 0.0,
+			handle_u - 0.025, handle_u + 0.025,
+			handle_y - 0.085, handle_y + 0.085,
+			face_n - 0.004, face_n + 0.004, metal_material
+		)
+		var lever_mesh := CylinderMesh.new()
+		lever_mesh.top_radius = 0.009
+		lever_mesh.bottom_radius = 0.009
+		lever_mesh.height = 0.12
+		lever_mesh.radial_segments = 10
+		var lever := MeshInstance3D.new()
+		lever.name = "DoorLever_%d" % face_index
+		lever.mesh = lever_mesh
+		lever.rotation.z = PI * 0.5
+		lever.position = Vector3(
+			HouseWallGeometry.local_u_sign(wall) * (handle_u - hinge_u),
+			handle_y - floor_y,
+			-face_n
+		)
+		lever.material_override = metal_material
+		pivot.add_child(lever)
+		var key_mesh := CylinderMesh.new()
+		key_mesh.top_radius = 0.006
+		key_mesh.bottom_radius = 0.006
+		key_mesh.height = 0.006
+		key_mesh.radial_segments = 8
+		var keyhole := MeshInstance3D.new()
+		keyhole.name = "DoorKeyCylinder_%d" % face_index
+		keyhole.mesh = key_mesh
+		keyhole.rotation.x = PI * 0.5
+		keyhole.position = Vector3(
+			HouseWallGeometry.local_u_sign(wall) * (handle_u - hinge_u),
+			handle_y - floor_y - 0.035,
+			-face_n
+		)
+		keyhole.material_override = metal_material
+		pivot.add_child(keyhole)
 
 func _build_windows(root: Node3D, plan: HousePlan) -> void:
 	for window: Dictionary in plan.windows:
@@ -291,52 +633,245 @@ func _build_windows(root: Node3D, plan: HousePlan) -> void:
 		var height: float = float(window.get("height", 1.2))
 		var sill: float = float(window.get("sill_height", 0.9))
 		var axis: int = int(window.get("axis", 0))
-		var node := Node3D.new()
-		node.name = "Window_%s" % str(window.get("uuid", "unknown"))
-		node.position = Vector3(float(window.get("x", 0.0)), sill + height * 0.5, float(window.get("z", 0.0)))
-		if axis == 1:
-			node.rotation.y = PI * 0.5
-		var pane := MeshInstance3D.new()
-		pane.name = "BreakableGlass"
-		var pane_box := BoxMesh.new()
-		pane_box.size = Vector3(width, height, 0.018)
-		pane.mesh = pane_box
-		pane.material_override = glass_material
-		node.add_child(pane)
-		for side: float in [-1.0, 1.0]:
-			var bar := MeshInstance3D.new()
-			var bar_box := BoxMesh.new()
-			bar_box.size = Vector3(0.055, height + 0.10, 0.06)
-			bar.mesh = bar_box
-			bar.material_override = metal_material
-			bar.position.x = side * (width * 0.5 + 0.025)
-			node.add_child(bar)
-		var sill_mesh := MeshInstance3D.new()
-		var sill_box := BoxMesh.new()
-		sill_box.size = Vector3(width + 0.1, 0.06, 0.08)
-		sill_mesh.mesh = sill_box
-		sill_mesh.material_override = concrete_material
-		sill_mesh.position = Vector3(0.0, -height * 0.5, -0.025)
-		node.add_child(sill_mesh)
-		var drip_edge := MeshInstance3D.new()
-		drip_edge.name = "WindowDripEdge"
-		var drip_box := BoxMesh.new()
-		drip_box.size = Vector3(width + 0.16, 0.025, 0.12)
-		drip_edge.mesh = drip_box
-		drip_edge.position = Vector3(0.0, -height * 0.5 - 0.045, -0.035)
-		drip_edge.material_override = concrete_material
-		node.add_child(drip_edge)
-		for drip_index: int in 4:
-			var streak_length: float = 0.16 + float((drip_index * 7 + int(window.get("room_index", 1))) % 4) * 0.07
-			var streak := MeshInstance3D.new()
-			streak.name = "RainStreak"
-			var streak_box := BoxMesh.new()
-			streak_box.size = Vector3(0.012, streak_length, 0.006)
-			streak.mesh = streak_box
-			streak.position = Vector3(-width * 0.36 + float(drip_index) * width * 0.24, -height * 0.5 - 0.06 - streak_length * 0.5, -0.082)
-			streak.material_override = trim_material
-			node.add_child(streak)
-		root.add_child(node)
+		var wall_coordinate: float = float(window.get("z", 0.0)) if axis == 0 else float(window.get("x", 0.0))
+		var wall: Dictionary = _find_wall_for_opening(plan, axis, wall_coordinate)
+		if wall.is_empty():
+			push_warning("HouseMeshBuilder: parede da janela %s não encontrada" % str(window.get("uuid", "")))
+			continue
+		var uuid: String = str(window.get("uuid", "unknown"))
+		var u_center: float = float(window.get("x", 0.0)) if axis == 0 else float(window.get("z", 0.0))
+		var u_min: float = u_center - width * 0.5
+		var u_max: float = u_center + width * 0.5
+		var floor_offset: float = _door_floor_offset(plan)
+		var y_min: float = sill + floor_offset
+		var y_max: float = y_min + height
+		var wall_t: float = HouseWallGeometry.wall_thickness(wall)
+		var frame_width: float = 0.045
+		var frame_n_min: float = -wall_t * 0.40
+		var frame_n_max: float = wall_t * 0.40
+		var window_node := ProceduralWindow.new()
+		window_node.name = "Window_%s" % uuid
+		HouseWallGeometry.orient_node(window_node, wall, u_center, (y_min + y_max) * 0.5, 0.0)
+		window_node.persistent_uuid = uuid
+		window_node.set_meta("persistent_type", "janela")
+		window_node.set_meta("persistent_uuid", uuid)
+		window_node.set_meta("window_sill_y", y_min)
+		window_node.set_meta("window_top_y", y_max)
+		window_node.set_meta("opening_u_min", u_min)
+		window_node.set_meta("opening_u_max", u_max)
+		root.add_child(window_node)
+
+		# Marco de quatro lados: todos os bounds terminam exatamente no vão.
+		HouseWallGeometry.place_local_box_from_bounds(
+			window_node, "WindowFrameLeft", wall, u_center, (y_min + y_max) * 0.5, 0.0,
+			u_min, u_min + frame_width, y_min, y_max, frame_n_min, frame_n_max, metal_material
+		)
+		HouseWallGeometry.place_local_box_from_bounds(
+			window_node, "WindowFrameRight", wall, u_center, (y_min + y_max) * 0.5, 0.0,
+			u_max - frame_width, u_max, y_min, y_max, frame_n_min, frame_n_max, metal_material
+		)
+		HouseWallGeometry.place_local_box_from_bounds(
+			window_node, "WindowFrameBottom", wall, u_center, (y_min + y_max) * 0.5, 0.0,
+			u_min + frame_width, u_max - frame_width, y_min, y_min + frame_width, frame_n_min, frame_n_max, metal_material
+		)
+		HouseWallGeometry.place_local_box_from_bounds(
+			window_node, "WindowFrameTop", wall, u_center, (y_min + y_max) * 0.5, 0.0,
+			u_min + frame_width, u_max - frame_width, y_max - frame_width, y_max, frame_n_min, frame_n_max, metal_material
+		)
+
+		# Trilhos inferior e superior em duas pistas separadas.
+		for track_index: int in 2:
+			var track_n: float = -0.018 if track_index == 0 else 0.018
+			HouseWallGeometry.place_local_box_from_bounds(
+				window_node, "WindowTrackBottom_%d" % track_index, wall, u_center, (y_min + y_max) * 0.5, 0.0,
+				u_min + frame_width, u_max - frame_width,
+				y_min + 0.012, y_min + 0.035,
+				track_n - 0.012, track_n + 0.012, metal_material
+			)
+			HouseWallGeometry.place_local_box_from_bounds(
+				window_node, "WindowTrackTop_%d" % track_index, wall, u_center, (y_min + y_max) * 0.5, 0.0,
+				u_min + frame_width, u_max - frame_width,
+				y_max - 0.035, y_max - 0.012,
+				track_n - 0.012, track_n + 0.012, metal_material
+			)
+
+		var center_u: float = (u_min + u_max) * 0.5
+		_build_window_sliding_leaf(
+			window_node, wall, uuid, "Front",
+			u_center, (y_min + y_max) * 0.5,
+			u_min + frame_width, center_u + 0.018, y_min + frame_width, y_max - frame_width,
+			0.020
+		)
+		_build_window_sliding_leaf(
+			window_node, wall, uuid, "Rear",
+			u_center, (y_min + y_max) * 0.5,
+			center_u - 0.018, u_max - frame_width, y_min + frame_width, y_max - frame_width,
+			-0.020
+		)
+		HouseWallGeometry.place_local_box_from_bounds(
+			window_node, "WindowCentralLatch", wall, u_center, (y_min + y_max) * 0.5, 0.0,
+			center_u - 0.018, center_u + 0.018,
+			(y_min + y_max) * 0.5 - 0.055, (y_min + y_max) * 0.5 + 0.055,
+			0.028, 0.042, metal_material
+		)
+
+		# Peitoril maciço; a pingadeira avança 5 cm para fora e 3 cm nas laterais.
+		HouseWallGeometry.place_box_from_bounds(
+			root, "WindowSill_%s" % uuid, wall,
+			u_min - 0.03, u_max + 0.03,
+			y_min - 0.060, y_min + 0.004,
+			wall_t * 0.5 - 0.004, wall_t * 0.5 + 0.050,
+			concrete_material, false, false
+		)
+		HouseWallGeometry.place_box_from_bounds(
+			root, "WindowSillDripEdge_%s" % uuid, wall,
+			u_min - 0.03, u_max + 0.03,
+			y_min - 0.060, y_min - 0.044,
+			wall_t * 0.5 + 0.045, wall_t * 0.5 + 0.058,
+			trim_material
+		)
+
+		_build_window_security_grille(root, wall, uuid, u_center, u_min, u_max, y_min, y_max, wall_t)
+
+func _build_window_sliding_leaf(
+	window_node: Node3D,
+	wall: Dictionary,
+	uuid: String,
+	leaf_suffix: String,
+	u_origin: float,
+	y_origin: float,
+	u_min: float,
+	u_max: float,
+	y_min: float,
+	y_max: float,
+	leaf_n: float
+) -> void:
+	var leaf_frame: float = 0.022
+	var n_min: float = leaf_n - 0.006
+	var n_max: float = leaf_n + 0.006
+	var prefix: String = "WindowLeaf%s" % leaf_suffix
+	for side_index: int in 2:
+		var side_u_min: float = u_min if side_index == 0 else u_max - leaf_frame
+		HouseWallGeometry.place_local_box_from_bounds(
+			window_node, "%sFrameSide_%d" % [prefix, side_index], wall, u_origin, y_origin, 0.0,
+			side_u_min, side_u_min + leaf_frame, y_min, y_max, n_min, n_max, metal_material
+		)
+	for side_index: int in 2:
+		var side_y_min: float = y_min if side_index == 0 else y_max - leaf_frame
+		HouseWallGeometry.place_local_box_from_bounds(
+			window_node, "%sFrameRail_%d" % [prefix, side_index], wall, u_origin, y_origin, 0.0,
+			u_min, u_max, side_y_min, side_y_min + leaf_frame, n_min, n_max, metal_material
+		)
+	var glass_u_min: float = u_min + leaf_frame
+	var glass_u_max: float = u_max - leaf_frame
+	var glass_y_min: float = y_min + leaf_frame
+	var glass_y_max: float = y_max - leaf_frame
+	var glass_name: String = "BreakableGlass" if leaf_suffix == "Front" else "BreakableGlassRear"
+	var pane := HouseWallGeometry.place_local_box_from_bounds(
+		window_node, glass_name, wall, u_origin, y_origin, 0.0,
+		glass_u_min, glass_u_max, glass_y_min, glass_y_max,
+		leaf_n - 0.004, leaf_n + 0.004, glass_material
+	)
+	if pane != null:
+		pane.set_meta("window_uuid", uuid)
+		pane.set_meta("breakable", true)
+		pane.set_meta("sliding_leaf", leaf_suffix)
+
+		# O vidro mantém um collider independente, que pode ser desativado
+		# quando o estado persistente da janela marcar a folha como quebrada.
+		var glass_body := StaticBody3D.new()
+		glass_body.name = "%sCollision" % glass_name
+		glass_body.collision_layer = 1
+		glass_body.collision_mask = 1
+		glass_body.set_meta("window_uuid", uuid)
+		glass_body.set_meta("breakable", true)
+		var glass_shape := BoxShape3D.new()
+		glass_shape.size = Vector3(glass_u_max - glass_u_min, glass_y_max - glass_y_min, 0.008)
+		var glass_collision := CollisionShape3D.new()
+		glass_collision.name = "%sCollisionShape" % glass_name
+		glass_collision.shape = glass_shape
+		glass_collision.position = pane.position
+		glass_body.add_child(glass_collision)
+		window_node.add_child(glass_body)
+
+func _build_window_security_grille(
+	root: Node3D,
+	wall: Dictionary,
+	uuid: String,
+	u_center: float,
+	u_min: float,
+	u_max: float,
+	y_min: float,
+	y_max: float,
+	wall_t: float
+) -> void:
+	var grille_plane_n: float = wall_t * 0.5 + 0.045
+	var grille := Node3D.new()
+	grille.name = "WindowSecurityGrille_%s" % uuid
+	HouseWallGeometry.orient_node(grille, wall, u_center, (y_min + y_max) * 0.5, grille_plane_n)
+	grille.set_meta("window_uuid", uuid)
+	grille.set_meta("barricadable", true)
+	root.add_child(grille)
+
+	var bar_n_min: float = grille_plane_n - 0.010
+	var bar_n_max: float = grille_plane_n + 0.010
+	var frame_t: float = 0.025
+	HouseWallGeometry.place_local_box_from_bounds(
+		grille, "GrilleFrameLeft", wall, u_center, (y_min + y_max) * 0.5, grille_plane_n,
+		u_min, u_min + frame_t, y_min, y_max, bar_n_min, bar_n_max, metal_material
+	)
+	HouseWallGeometry.place_local_box_from_bounds(
+		grille, "GrilleFrameRight", wall, u_center, (y_min + y_max) * 0.5, grille_plane_n,
+		u_max - frame_t, u_max, y_min, y_max, bar_n_min, bar_n_max, metal_material
+	)
+	HouseWallGeometry.place_local_box_from_bounds(
+		grille, "GrilleFrameBottom", wall, u_center, (y_min + y_max) * 0.5, grille_plane_n,
+		u_min + frame_t, u_max - frame_t, y_min, y_min + frame_t, bar_n_min, bar_n_max, metal_material
+	)
+	HouseWallGeometry.place_local_box_from_bounds(
+		grille, "GrilleFrameTop", wall, u_center, (y_min + y_max) * 0.5, grille_plane_n,
+		u_min + frame_t, u_max - frame_t, y_max - frame_t, y_max, bar_n_min, bar_n_max, metal_material
+	)
+
+	var bar_bottom: float = y_min + frame_t
+	var bar_top: float = y_max - frame_t
+	var bar_count: int = maxi(5, int(round((u_max - u_min) / 0.12)) + 1)
+	for bar_index: int in bar_count:
+		var bar_u: float = lerpf(u_min + frame_t, u_max - frame_t, float(bar_index) / float(bar_count - 1))
+		var bar := HouseWallGeometry.place_local_box_from_bounds(
+			grille, "GrilleVerticalBar_%02d" % bar_index,
+			wall, u_center, (y_min + y_max) * 0.5, grille_plane_n,
+			bar_u - 0.009, bar_u + 0.009,
+			bar_bottom, bar_top, bar_n_min, bar_n_max, metal_material
+		)
+		if bar != null:
+			bar.set_meta("vertical_bar", true)
+			bar.set_meta("bar_length", bar_top - bar_bottom)
+			bar.set_meta("window_sill_y", y_min)
+
+	for rail_index: int in 2:
+		var rail_y: float = lerpf(y_min + frame_t + 0.01, y_max - frame_t - 0.01, float(rail_index + 1) / 3.0)
+		HouseWallGeometry.place_local_box_from_bounds(
+			grille, "GrilleHorizontalBar_%d" % rail_index,
+			wall, u_center, (y_min + y_max) * 0.5, grille_plane_n,
+			u_min + frame_t, u_max - frame_t,
+			rail_y - 0.010, rail_y + 0.010,
+			bar_n_min - 0.002, bar_n_max + 0.002, metal_material
+		)
+
+	for anchor_index: int in 4:
+		var anchor_u: float = u_min + 0.025 if anchor_index % 2 == 0 else u_max - 0.025
+		var anchor_y: float = y_min + 0.10 if anchor_index < 2 else y_max - 0.10
+		var anchor := HouseWallGeometry.place_local_box_from_bounds(
+			grille, "GrilleWallAnchor_%d" % anchor_index,
+			wall, u_center, (y_min + y_max) * 0.5, grille_plane_n,
+			anchor_u - 0.025, anchor_u + 0.025,
+			anchor_y - 0.018, anchor_y + 0.018,
+			grille_plane_n - 0.050, grille_plane_n + 0.010, metal_material
+		)
+		if anchor != null:
+			anchor.set_meta("anchored_into_masonry", true)
+
 
 func _build_interactive_elements(root: Node3D, plan: HousePlan) -> void:
 	for element: Dictionary in plan.interactive_elements:
