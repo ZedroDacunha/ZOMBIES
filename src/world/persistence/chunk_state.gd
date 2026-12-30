@@ -16,11 +16,11 @@ extends Resource
 @export var state: Dictionary = {}
 
 ## Define/atualiza o estado de uma entidade UUID.
-func set(uuid: String, value: Variant) -> void:
+func set_entity_state(uuid: String, value: Variant) -> void:
 	state[uuid] = value
 
 ## Obtém o estado de uma entidade UUID. Retorna null se ausente.
-func get(uuid: String) -> Variant:
+func get_entity_state(uuid: String) -> Variant:
 	return state.get(uuid, null)
 
 ## True se a entidade UUID tem estado persistido.
