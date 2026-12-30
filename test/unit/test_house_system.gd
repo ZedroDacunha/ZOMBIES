@@ -199,6 +199,9 @@ func test_house_plan_elements_have_uuids() -> void:
 		assert_true(door.has("uuid"))
 	for win in state.house_plan.windows:
 		assert_true(win.has("uuid"))
+		var window_uuid: String = str(win.get("uuid", ""))
+		assert_false(window_uuid.is_empty())
+		assert_false(state.building_persistence.get_element_state("janela", window_uuid).is_empty())
 
 func _find_interactable(root: Node, persistent_type: String) -> ProceduralInteractable:
 	for candidate: Node in root.find_children("*", "Node3D", true, false):
@@ -263,3 +266,32 @@ func test_two_buildings_share_one_chunk_save_without_data_loss() -> void:
 	var saved := chunk_persistence.load_chunk("chunk_duas_casas")
 	assert_true(saved.has(first.descriptor.building_uuid))
 	assert_true(saved.has(second.descriptor.building_uuid))
+
+
+func test_broken_window_state_survives_save_unload_and_rebuild() -> void:
+	var first_state := system.create_house(_make_descriptor("casa_janela_persistente"))
+	var first_window: ProceduralWindow
+	for candidate: Node in (first_state.scene as Node).find_children("*", "Node3D", true, false):
+		if candidate is ProceduralWindow:
+			first_window = candidate as ProceduralWindow
+			break
+	assert_not_null(first_window)
+	var stable_uuid: String = first_window.persistent_uuid
+	assert_false(stable_uuid.is_empty())
+	assert_true(first_window.set_broken(true))
+	assert_false((first_window.get_node("BreakableGlass") as MeshInstance3D).visible)
+	assert_eq(system.save_house("casa_janela_persistente"), OK)
+	assert_eq(system.unload_house("casa_janela_persistente"), OK)
+
+	var restored_state := system.create_house(_make_descriptor("casa_janela_persistente"))
+	var restored_window: ProceduralWindow
+	for candidate: Node in (restored_state.scene as Node).find_children("*", "Node3D", true, false):
+		if candidate is ProceduralWindow:
+			restored_window = candidate as ProceduralWindow
+			break
+	assert_not_null(restored_window)
+	assert_eq(restored_window.persistent_uuid, stable_uuid)
+	assert_true(restored_window.is_broken)
+	assert_false((restored_window.get_node("BreakableGlass") as MeshInstance3D).visible)
+	var restored_collision := restored_window.get_node("BreakableGlassCollision") as StaticBody3D
+	assert_true((restored_collision.get_child(0) as CollisionShape3D).disabled)

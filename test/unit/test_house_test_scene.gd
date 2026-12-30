@@ -203,10 +203,13 @@ func test_main_door_is_interactable_and_toggles_hinge() -> void:
 	assert_not_null(main_door)
 	assert_true(main_door.toggle())
 	assert_true(main_door.is_open)
+	assert_true(main_door.target_rotation_y < main_door.closed_rotation_y)
+	main_door._process(1.0)
 	assert_true(main_door.rotation.y < 0.0)
 	assert_true(main_door.toggle())
 	assert_false(main_door.is_open)
-	assert_almost_eq(main_door.rotation.y, 0.0, 0.001)
+	main_door._process(1.0)
+	assert_almost_eq(main_door.rotation.y, main_door.closed_rotation_y, 0.001)
 
 func test_interaction_ray_selects_front_gate_from_third_person_spawn() -> void:
 	assert_true(scene.camera_rig.is_third_person())
@@ -526,9 +529,24 @@ func test_entry_ramp_and_threshold_form_a_walkable_route() -> void:
 	assert_almost_eq(walkway.position.z, -1.10, 0.001)
 	assert_almost_eq(ramp.position.z, 0.10, 0.001)
 	assert_true(ramp.rotation.x < 0.0)
-	assert_almost_eq(threshold.position.z, 3.20, 0.001)
+	var threshold_box := threshold.mesh as BoxMesh
+	var threshold_base := scene.house_node.get_node("EntryThresholdBase") as MeshInstance3D
+	var base_collision := scene.house_node.get_node("EntryThresholdCollision") as StaticBody3D
+	assert_not_null(threshold_box)
+	assert_not_null(threshold_base)
+	assert_not_null(base_collision)
+	assert_almost_eq(threshold.position.z, 3.15, 0.001)
+	assert_almost_eq(threshold.position.y, 0.129, 0.001)
+	assert_almost_eq(threshold_box.size.x, 0.96, 0.001)
+	assert_almost_eq(threshold_box.size.y, 0.022, 0.001)
+	assert_almost_eq(threshold_box.size.z, 0.50, 0.001)
+	var base_box := threshold_base.mesh as BoxMesh
+	assert_almost_eq(base_box.size.y, 0.184, 0.001)
+	assert_almost_eq(base_box.size.z, 0.30, 0.001)
+	var base_shape := base_collision.get_child(0) as CollisionShape3D
+	assert_almost_eq((base_shape.shape as BoxShape3D).size.y, 0.19, 0.001)
+	assert_almost_eq((base_shape.shape as BoxShape3D).size.z, 0.30, 0.001)
 	assert_almost_eq(threshold.position.x, 4.20, 0.001)
-	assert_not_null(scene.house_node.get_node_or_null("EntryThresholdCollision"))
 
 func test_front_door_is_lifted_to_the_finished_floor() -> void:
 	var doors: Array[Node] = scene.house_node.find_children("*", "Node3D", true, false)
@@ -540,7 +558,9 @@ func test_front_door_is_lifted_to_the_finished_floor() -> void:
 	assert_not_null(entrance)
 	assert_almost_eq(entrance.position.y, 0.14, 0.001)
 	assert_true(entrance.set_open(true))
-	assert_true(entrance.rotation.y < 0.0)
+	assert_true(entrance.target_rotation_y < entrance.closed_rotation_y)
+	entrance._process(1.0)
+	assert_true(entrance.rotation.y < entrance.closed_rotation_y)
 
 func test_player_can_walk_from_front_ramp_through_open_house_door() -> void:
 	var gate: ProceduralGate

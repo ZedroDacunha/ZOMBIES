@@ -372,3 +372,249 @@ func test_front_window_has_a_masonry_pier_between_it_and_entrance() -> void:
 	var window_end: float = float(front_window.get("x", 0.0)) + float(front_window.get("width", 0.0)) * 0.5
 	var door_start: float = float(entrance.get("x", 0.0)) - float(entrance.get("width", 0.0)) * 0.5
 	assert_true(door_start - window_end >= 0.30)
+
+
+func _world_aabb(mesh_instance: MeshInstance3D) -> AABB:
+	var local_bounds: AABB = mesh_instance.get_aabb()
+	var transform: Transform3D = mesh_instance.global_transform
+	var corners: Array[Vector3] = [
+		local_bounds.position,
+		local_bounds.position + Vector3(local_bounds.size.x, 0.0, 0.0),
+		local_bounds.position + Vector3(0.0, local_bounds.size.y, 0.0),
+		local_bounds.position + Vector3(0.0, 0.0, local_bounds.size.z),
+		local_bounds.position + Vector3(local_bounds.size.x, local_bounds.size.y, 0.0),
+		local_bounds.position + Vector3(local_bounds.size.x, 0.0, local_bounds.size.z),
+		local_bounds.position + Vector3(0.0, local_bounds.size.y, local_bounds.size.z),
+		local_bounds.position + local_bounds.size,
+	]
+	var world_bounds := AABB(transform * corners[0], Vector3.ZERO)
+	for corner_index: int in range(1, corners.size()):
+		world_bounds = world_bounds.expand(transform * corners[corner_index])
+	return world_bounds
+
+func test_door_frame_header_is_centered_on_opening_and_stops_at_lintel_height() -> void:
+	var plan: HousePlan = _build_terrea()
+	var entrance: Dictionary = plan.doors_of_type("entrance")[0]
+	var uuid: String = str(entrance.get("uuid", ""))
+	var opening_width: float = float(entrance.get("width", 0.9))
+	var opening_height: float = float(entrance.get("height", 2.1))
+	var opening_center: float = float(entrance.get("x", 0.0))
+	var floor_offset: float = 0.14
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+
+	var header := scene.get_node("DoorFrameHeader_%s" % uuid) as MeshInstance3D
+	assert_not_null(header)
+	var bounds: AABB = _world_aabb(header)
+	assert_almost_eq(bounds.size.x, opening_width + 0.09, 0.001)
+	assert_almost_eq(bounds.position.x + bounds.size.x * 0.5, opening_center, 0.001)
+	assert_almost_eq(bounds.position.y, floor_offset + opening_height - 0.045, 0.001)
+	assert_almost_eq(bounds.position.y + bounds.size.y, floor_offset + opening_height, 0.001)
+
+	var left_jamb := scene.get_node("DoorFrameLeft_%s" % uuid) as MeshInstance3D
+	var right_jamb := scene.get_node("DoorFrameRight_%s" % uuid) as MeshInstance3D
+	assert_not_null(left_jamb)
+	assert_not_null(right_jamb)
+	assert_almost_eq(_world_aabb(left_jamb).position.y, floor_offset, 0.001)
+	assert_almost_eq(_world_aabb(left_jamb).end.y, floor_offset + opening_height - 0.045, 0.001)
+	assert_almost_eq(_world_aabb(right_jamb).position.y, floor_offset, 0.001)
+	assert_almost_eq(_world_aabb(right_jamb).end.y, floor_offset + opening_height - 0.045, 0.001)
+
+func test_door_leaf_pivot_is_at_hinge_and_leaf_fits_inside_jambs() -> void:
+	var plan: HousePlan = _build_terrea()
+	var entrance: Dictionary = plan.doors_of_type("entrance")[0]
+	var uuid: String = str(entrance.get("uuid", ""))
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+
+	var pivot := scene.get_node("Door_%s" % uuid) as ProceduralDoor
+	var leaf := pivot.get_node("DoorLeaf") as MeshInstance3D
+	var collision := pivot.get_node("DoorCollision") as AnimatableBody3D
+	assert_not_null(pivot)
+	assert_not_null(leaf)
+	assert_not_null(collision)
+	assert_true(collision.sync_to_physics)
+	var leaf_bounds: AABB = _world_aabb(leaf)
+	assert_almost_eq(leaf_bounds.position.y, 0.144, 0.001)
+	assert_almost_eq(leaf_bounds.end.y, 0.14 + 2.10 - 0.045 - 0.004, 0.001)
+	assert_almost_eq(leaf_bounds.position.x, float(pivot.get_meta("hinge_u")), 0.001)
+	assert_true(leaf_bounds.position.x > float(entrance.get("x", 0.0)) - float(entrance.get("width", 0.9)) * 0.5)
+	assert_true(leaf_bounds.end.x < float(entrance.get("x", 0.0)) + float(entrance.get("width", 0.9)) * 0.5)
+	assert_true(pivot.set_open(true))
+	assert_true(pivot.target_rotation_y < pivot.closed_rotation_y)
+	pivot._process(1.0)
+	assert_almost_eq(pivot.rotation.y, pivot.target_rotation_y, 0.001)
+	assert_true(pivot.set_open(false))
+	pivot._process(1.0)
+	assert_almost_eq(pivot.rotation.y, pivot.closed_rotation_y, 0.001)
+
+func test_house_plinth_is_split_at_every_exterior_door_opening() -> void:
+	var plan: HousePlan = _build_terrea()
+	var entrance: Dictionary = plan.doors_of_type("entrance")[0]
+	var entrance_min: float = float(entrance.get("x", 0.0)) - float(entrance.get("width", 0.9)) * 0.5
+	var entrance_max: float = float(entrance.get("x", 0.0)) + float(entrance.get("width", 0.9)) * 0.5
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	for candidate: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		if not candidate.name.begins_with("HouseDampProofPlinth_"):
+			continue
+		if str(candidate.get_meta("wall_type", "")) != "facade":
+			continue
+		var segment_min: float = float(candidate.get_meta("wall_u_min"))
+		var segment_max: float = float(candidate.get_meta("wall_u_max"))
+		var overlaps_opening: bool = segment_min < entrance_max - 0.001 and segment_max > entrance_min + 0.001
+		assert_false(overlaps_opening, "Rodapé cruzando o vão da porta: %s" % candidate.name)
+
+func test_window_has_four_aligned_frame_sides_and_two_sliding_glass_leaves() -> void:
+	var plan: HousePlan = _build_terrea()
+	var front_window: Dictionary
+	for window: Dictionary in plan.windows:
+		if str(window.get("wall_side", "")) == "front":
+			front_window = window
+			break
+	var uuid: String = str(front_window.get("uuid", ""))
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var window_node := scene.get_node("Window_%s" % uuid) as Node3D
+	assert_not_null(window_node)
+	for frame_name: String in ["WindowFrameTop", "WindowFrameBottom", "WindowFrameLeft", "WindowFrameRight"]:
+		assert_not_null(window_node.get_node_or_null(frame_name))
+	var left_bounds: AABB = _world_aabb(window_node.get_node("WindowFrameLeft") as MeshInstance3D)
+	var right_bounds: AABB = _world_aabb(window_node.get_node("WindowFrameRight") as MeshInstance3D)
+	var bottom_bounds: AABB = _world_aabb(window_node.get_node("WindowFrameBottom") as MeshInstance3D)
+	var top_bounds: AABB = _world_aabb(window_node.get_node("WindowFrameTop") as MeshInstance3D)
+	var sill_y: float = float(front_window.get("sill_height", 0.9)) + 0.14
+	var height: float = float(front_window.get("height", 1.2))
+	var width: float = float(front_window.get("width", 1.2))
+	var center_x: float = float(front_window.get("x", 0.0))
+	assert_almost_eq(top_bounds.end.y, sill_y + height, 0.001)
+	assert_almost_eq(top_bounds.position.y, sill_y + height - 0.045, 0.001)
+	assert_almost_eq(bottom_bounds.position.y, sill_y, 0.001)
+	assert_almost_eq(bottom_bounds.size.y, 0.045, 0.001)
+	assert_almost_eq(left_bounds.position.x, center_x - width * 0.5, 0.001)
+	assert_almost_eq(left_bounds.size.x, 0.045, 0.001)
+	assert_almost_eq(right_bounds.end.x, center_x + width * 0.5, 0.001)
+	assert_almost_eq(right_bounds.size.x, 0.045, 0.001)
+	var pane_front := window_node.get_node("BreakableGlass") as MeshInstance3D
+	var pane_rear := window_node.get_node("BreakableGlassRear") as MeshInstance3D
+	assert_not_null(pane_front)
+	assert_not_null(pane_rear)
+	assert_true(bool(pane_front.get_meta("breakable", false)))
+	assert_true(bool(pane_rear.get_meta("breakable", false)))
+	assert_true((pane_front.material_override as StandardMaterial3D).roughness <= 0.12)
+	assert_null(window_node.find_child("RainStreak", true, false))
+
+func test_window_security_grille_vertical_bars_never_extend_below_sill() -> void:
+	var plan: HousePlan = _build_terrea()
+	var front_window: Dictionary
+	for window: Dictionary in plan.windows:
+		if str(window.get("wall_side", "")) == "front":
+			front_window = window
+			break
+	var uuid: String = str(front_window.get("uuid", ""))
+	var sill_y: float = float(front_window.get("sill_height", 0.9)) + 0.14
+	var window_top: float = sill_y + float(front_window.get("height", 1.2))
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var grille := scene.get_node("WindowSecurityGrille_%s" % uuid) as Node3D
+	assert_not_null(grille)
+	var vertical_lengths: Array[float] = []
+	var vertical_count: int = 0
+	for candidate: Node in grille.find_children("*", "MeshInstance3D", true, false):
+		if not bool(candidate.get_meta("vertical_bar", false)):
+			continue
+		vertical_count += 1
+		var min_y: float = float(candidate.get_meta("wall_y_min"))
+		var max_y: float = float(candidate.get_meta("wall_y_max"))
+		assert_true(min_y >= sill_y)
+		assert_true(max_y <= window_top)
+		assert_true(float(candidate.get_meta("wall_n_min")) >= 0.10)
+		vertical_lengths.append(float(candidate.get_meta("bar_length")))
+		var bounds: AABB = _world_aabb(candidate as MeshInstance3D)
+		assert_true(bounds.position.y >= sill_y - 0.001)
+		assert_true(bounds.end.y <= window_top + 0.001)
+	assert_true(vertical_count >= 5)
+	for length_index: int in range(1, vertical_lengths.size()):
+		assert_almost_eq(vertical_lengths[length_index], vertical_lengths[0], 0.001)
+
+func test_metric_wall_segments_keep_world_meter_uvs() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var selected: MeshInstance3D
+	for candidate: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		if candidate.name.begins_with("WallSegment_"):
+			selected = candidate as MeshInstance3D
+			break
+	assert_not_null(selected)
+	assert_true(selected.mesh is ArrayMesh)
+	var arrays: Array = (selected.mesh as ArrayMesh).surface_get_arrays(0)
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	assert_true(uvs.size() >= 24)
+	var min_u: float = INF
+	var max_u: float = -INF
+	for uv: Vector2 in uvs:
+		min_u = minf(min_u, uv.x)
+		max_u = maxf(max_u, uv.x)
+	assert_true(max_u - min_u > 0.25)
+
+
+func test_every_window_uuid_builds_an_independent_complete_rig() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var observed_uuids: Dictionary = {}
+	for window: Dictionary in plan.windows:
+		var uuid: String = str(window.get("uuid", ""))
+		assert_false(uuid.is_empty())
+		assert_false(observed_uuids.has(uuid))
+		observed_uuids[uuid] = true
+		var window_node := scene.get_node_or_null("Window_%s" % uuid) as Node3D
+		assert_not_null(window_node)
+		for required_name: String in ["WindowFrameTop", "WindowFrameBottom", "WindowFrameLeft", "WindowFrameRight", "WindowCentralLatch"]:
+			assert_not_null(window_node.get_node_or_null(required_name))
+		assert_not_null(window_node.get_node_or_null("BreakableGlass"))
+		assert_not_null(window_node.get_node_or_null("BreakableGlassRear"))
+		assert_not_null(window_node.get_node_or_null("BreakableGlassCollision"))
+		assert_not_null(window_node.get_node_or_null("BreakableGlassRearCollision"))
+		assert_not_null(scene.get_node_or_null("WindowSecurityGrille_%s" % uuid))
+		var persistent_window := window_node as ProceduralWindow
+		assert_not_null(persistent_window)
+		assert_true(persistent_window.set_broken(true))
+		assert_true(persistent_window.is_broken)
+		assert_false((window_node.get_node("BreakableGlass") as MeshInstance3D).visible)
+		var glass_body := window_node.get_node("BreakableGlassCollision") as StaticBody3D
+		var glass_shape := glass_body.get_child(0) as CollisionShape3D
+		await get_tree().physics_frame
+		assert_true(glass_shape.disabled)
+		assert_true(persistent_window.set_broken(false))
+		assert_true((window_node.get_node("BreakableGlass") as MeshInstance3D).visible)
+		await get_tree().physics_frame
+
+
+func test_finished_floor_mesh_is_level_with_foundation_collision_without_coplanar_faces() -> void:
+	var plan_data: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan_data)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var tile := scene.get_node("Floor_sala") as MeshInstance3D
+	var foundation_visual := scene.get_node("Floor_HouseFoundation") as MeshInstance3D
+	var foundation_collision := scene.get_node("FloorCollision_HouseFoundation") as StaticBody3D
+	assert_not_null(tile)
+	assert_not_null(foundation_visual)
+	assert_not_null(foundation_collision)
+	var tile_bounds: AABB = _world_aabb(tile)
+	var foundation_bounds: AABB = _world_aabb(foundation_visual)
+	var collider := foundation_collision.get_child(0) as CollisionShape3D
+	var collision_top: float = foundation_collision.position.y + (collider.shape as BoxShape3D).size.y * 0.5
+	assert_almost_eq(tile_bounds.end.y, 0.14, 0.001)
+	assert_almost_eq(collision_top, 0.14, 0.001)
+	assert_almost_eq(foundation_bounds.end.y, 0.134, 0.001)
+	assert_true(foundation_bounds.end.y < tile_bounds.end.y)

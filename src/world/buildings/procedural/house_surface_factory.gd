@@ -52,10 +52,10 @@ static func create_surface(seed: int, kind: int) -> StandardMaterial3D:
 				SurfaceKind.PLASTER:
 					var damp_band: float = 1.0 - smoothstep(0.08, 0.34, vertical)
 					var damp_patches: float = smoothstep(0.40, 0.82, low) * damp_band
-					color = color.lerp(Color(0.25, 0.28, 0.23, 1.0), damp_band * 0.42 + damp_patches * 0.18)
-					var chipped_area: float = smoothstep(0.64, 0.82, low * 0.72 + detail * 0.28)
-					var chip_mask: float = smoothstep(0.35, 0.62, detail)
-					color = color.lerp(Color(0.57, 0.25, 0.13, 1.0), chipped_area * chip_mask * 0.68)
+					color = color.lerp(Color(0.25, 0.28, 0.23, 1.0), damp_band * 0.30 + damp_patches * 0.12)
+					var chipped_area: float = smoothstep(0.76, 0.94, low * 0.72 + detail * 0.28)
+					var chip_mask: float = smoothstep(0.56, 0.78, detail)
+					color = color.lerp(Color(0.57, 0.25, 0.13, 1.0), chipped_area * chip_mask * 0.26)
 					roughness_value = 0.86 + damp_band * 0.08
 					height_value += chipped_area * 0.08
 				SurfaceKind.CONCRETE:
@@ -69,10 +69,13 @@ static func create_surface(seed: int, kind: int) -> StandardMaterial3D:
 					color = color * (0.94 + detail * 0.12)
 					roughness_value = 0.82 + low * 0.10
 				SurfaceKind.WOOD:
-					var wood_grain: float = 0.84 + grain * 0.22
-					color = color * wood_grain
-					var aged_edges: float = smoothstep(0.72, 0.95, low) * 0.16
+					# Veios finos quase verticais: variação principal no eixo X da textura.
+					var fiber: float = 0.94 + sin(float(x) * 0.34 + low * 2.0) * 0.055
+					var wood_grain: float = 0.88 + grain * 0.16
+					color = color * wood_grain * fiber
+					var aged_edges: float = smoothstep(0.76, 0.96, low) * 0.12
 					color = color.lerp(Color(0.17, 0.11, 0.07, 1.0), aged_edges)
+					height_value += sin(float(x) * 0.34 + low * 2.0) * 0.012
 					roughness_value = 0.78 + detail * 0.16
 				SurfaceKind.METAL:
 					var rust: float = smoothstep(0.61, 0.82, low * 0.68 + detail * 0.32)
