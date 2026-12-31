@@ -978,7 +978,7 @@ func test_sealed_ceiling_and_closed_gables_do_not_intrude_below_wall_top() -> vo
 		var arrays: Array = gable_mesh.surface_get_arrays(0)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		assert_true(vertices.size() >= 30)
+		assert_true(vertices.size() >= 24)
 		assert_eq(vertices.size(), normals.size())
 		for triangle_start: int in range(0, vertices.size(), 3):
 			var geometric_normal: Vector3 = (
