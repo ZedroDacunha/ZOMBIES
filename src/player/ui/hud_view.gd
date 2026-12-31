@@ -142,7 +142,7 @@ func _build_interface() -> void:
 	hint.add_theme_color_override("font_color", Color(0.82, 0.84, 0.82, 0.72))
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hint)
-	mobile_controls_visible = DisplayServer.is_touchscreen_available() or get_viewport().get_visible_rect().size.x <= 900.0
+	mobile_controls_visible = DisplayServer.is_touchscreen_available() or (DisplayServer.get_name() != "headless" and get_viewport().get_visible_rect().size.x <= 900.0)
 	if mobile_controls_visible:
 		hint.text = "Arraste o lado direito para olhar"
 		hint.offset_right = 360.0
