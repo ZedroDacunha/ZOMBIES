@@ -320,10 +320,10 @@ func _build_mobile_move_stick(root: Control) -> void:
 	var stick := MobileMoveStick.new()
 	stick.name = "MobileMoveStick"
 	stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	stick.offset_left = 22.0
-	stick.offset_top = -176.0
-	stick.offset_right = 174.0
-	stick.offset_bottom = -24.0
+	stick.offset_left = 18.0
+	stick.offset_top = -218.0
+	stick.offset_right = 218.0
+	stick.offset_bottom = -18.0
 	stick.stick_changed.connect(_on_mobile_move_stick_changed)
 	root.add_child(stick)
 
