@@ -16,6 +16,8 @@ var backpack_icon: HudIcon
 var crosshair: Label
 var inventory_button: Button
 var inventory_panel: PanelContainer
+var mobile_controls_visible: bool = false
+var mobile_action_buttons: Dictionary = {}
 
 ## Estado solicitado para o cursor; exposto para testes headless.
 var mouse_capture_requested: bool = true
@@ -118,7 +120,8 @@ func _sync_inventory_state() -> void:
 	if is_open:
 		release_mouse_cursor()
 	else:
-		capture_mouse_cursor()
+		if not mobile_controls_visible:
+			capture_mouse_cursor()
 
 func _build_interface() -> void:
 	var root := Control.new()
@@ -139,6 +142,11 @@ func _build_interface() -> void:
 	hint.add_theme_color_override("font_color", Color(0.82, 0.84, 0.82, 0.72))
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hint)
+	mobile_controls_visible = DisplayServer.is_touchscreen_available() or get_viewport_rect().size.x <= 900.0
+	if mobile_controls_visible:
+		hint.text = "Arraste o lado direito para olhar"
+		hint.offset_right = 360.0
+		_build_mobile_controls(root)
 
 	crosshair = Label.new()
 	crosshair.name = "Crosshair"
@@ -273,6 +281,98 @@ func _build_interface() -> void:
 	panel_column.add_child(close_hint)
 
 	inventory_panel.visible = false
+
+
+func _build_mobile_controls(root: Control) -> void:
+	var look_area := Control.new()
+	look_area.name = "MobileLookArea"
+	look_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	look_area.anchor_left = 0.42
+	look_area.mouse_filter = Control.MOUSE_FILTER_STOP
+	look_area.set_script(load("res://src/player/ui/mobile_look_area.gd"))
+	look_area.look_dragged.connect(_on_mobile_look_dragged)
+	root.add_child(look_area)
+
+	var dpad := Control.new()
+	dpad.name = "MobileDPad"
+	dpad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	dpad.offset_left = 18.0
+	dpad.offset_top = -174.0
+	dpad.offset_right = 190.0
+	dpad.offset_bottom = -14.0
+	dpad.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.add_child(dpad)
+	_add_mobile_move_button(dpad, "MoveForward", "↑", "move_forward", Vector2(58.0, 0.0))
+	_add_mobile_move_button(dpad, "MoveLeft", "←", "move_left", Vector2(0.0, 56.0))
+	_add_mobile_move_button(dpad, "MoveBackward", "↓", "move_backward", Vector2(58.0, 56.0))
+	_add_mobile_move_button(dpad, "MoveRight", "→", "move_right", Vector2(116.0, 56.0))
+
+	var actions := VBoxContainer.new()
+	actions.name = "MobileActions"
+	actions.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	actions.offset_left = -88.0
+	actions.offset_top = -224.0
+	actions.offset_right = -14.0
+	actions.offset_bottom = -14.0
+	actions.add_theme_constant_override("separation", 8)
+	actions.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.add_child(actions)
+	_add_mobile_action_button(actions, "InteractButton", "E", _on_mobile_interact_pressed)
+	_add_mobile_action_button(actions, "CameraButton", "C", _on_mobile_camera_pressed)
+	_add_mobile_action_button(actions, "InventoryMobileButton", "BOLSA", _on_inventory_button_pressed)
+
+func _add_mobile_move_button(parent: Control, node_name: String, caption: String, action: String, position: Vector2) -> void:
+	var button := Button.new()
+	button.name = node_name
+	button.text = caption
+	button.position = position
+	button.size = Vector2(56.0, 56.0)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 24)
+	button.add_theme_color_override("font_color", Color(0.92, 0.94, 0.9, 0.95))
+	button.add_theme_stylebox_override("normal", _mobile_button_style(Color(0.035, 0.045, 0.04, 0.48)))
+	button.add_theme_stylebox_override("pressed", _mobile_button_style(Color(0.28, 0.34, 0.28, 0.82)))
+	button.button_down.connect(func() -> void: Input.action_press(action))
+	button.button_up.connect(func() -> void: Input.action_release(action))
+	parent.add_child(button)
+	mobile_action_buttons[node_name] = button
+
+func _add_mobile_action_button(parent: VBoxContainer, node_name: String, caption: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.name = node_name
+	button.text = caption
+	button.custom_minimum_size = Vector2(72.0, 58.0)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_color_override("font_color", Color(0.92, 0.94, 0.9, 0.95))
+	button.add_theme_stylebox_override("normal", _mobile_button_style(Color(0.035, 0.045, 0.04, 0.62)))
+	button.add_theme_stylebox_override("pressed", _mobile_button_style(Color(0.28, 0.34, 0.28, 0.86)))
+	button.pressed.connect(callback)
+	parent.add_child(button)
+	mobile_action_buttons[node_name] = button
+
+func _mobile_button_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color(0.8, 0.84, 0.78, 0.32)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(12)
+	return style
+
+func _on_mobile_look_dragged(relative: Vector2) -> void:
+	if camera_rig == null or hud_system == null or hud_system.inventory_open:
+		return
+	camera_rig.apply_mouse_motion(relative * 1.35)
+
+func _on_mobile_interact_pressed() -> void:
+	var scene := get_parent()
+	if scene != null and scene.has_method("_request_door_interaction"):
+		scene.call("_request_door_interaction")
+
+func _on_mobile_camera_pressed() -> void:
+	var scene := get_parent()
+	if scene != null and scene.has_method("_toggle_camera_mode"):
+		scene.call("_toggle_camera_mode")
 
 func _make_status_row(icon_glyph: HudIcon.Glyph, is_health: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
