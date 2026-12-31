@@ -142,7 +142,7 @@ func _build_interface() -> void:
 	hint.add_theme_color_override("font_color", Color(0.82, 0.84, 0.82, 0.72))
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hint)
-	mobile_controls_visible = DisplayServer.is_touchscreen_available() or get_viewport_rect().size.x <= 900.0
+	mobile_controls_visible = DisplayServer.is_touchscreen_available() or get_viewport().get_visible_rect().size.x <= 900.0
 	if mobile_controls_visible:
 		hint.text = "Arraste o lado direito para olhar"
 		hint.offset_right = 360.0
@@ -291,12 +291,11 @@ func _build_interface() -> void:
 
 
 func _build_mobile_controls(root: Control) -> void:
-	var look_area := Control.new()
+	var look_area := MobileLookArea.new()
 	look_area.name = "MobileLookArea"
 	look_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	look_area.anchor_left = 0.42
 	look_area.mouse_filter = Control.MOUSE_FILTER_STOP
-	look_area.set_script(load("res://src/player/ui/mobile_look_area.gd"))
 	look_area.look_dragged.connect(_on_mobile_look_dragged)
 	root.add_child(look_area)
 
