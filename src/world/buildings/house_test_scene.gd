@@ -45,7 +45,7 @@ func _ready() -> void:
 	_build_camera()
 	_setup_input()
 	_build_hud()
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and (hud_view == null or not hud_view.mobile_controls_visible):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _exit_tree() -> void:
@@ -306,8 +306,7 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			if key_event.keycode == KEY_C:
-				camera_rig.toggle()
-				_update_camera_mode()
+				_toggle_camera_mode()
 				get_viewport().set_input_as_handled()
 				return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -376,6 +375,13 @@ func _find_aimed_interactable() -> ProceduralInteractable:
 	return best_target
 
 ## Envia uma intenção ao CommandBus; a cena executa apenas a interação validada.
+
+func _toggle_camera_mode() -> void:
+	if camera_rig == null:
+		return
+	camera_rig.toggle()
+	_update_camera_mode()
+
 func _request_door_interaction() -> bool:
 	var target := _find_aimed_interactable()
 	if target == null:
