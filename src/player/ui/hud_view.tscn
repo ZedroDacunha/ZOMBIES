@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3 uid="uid://zombies_hud_view_01"]
+[gd_scene format=3 uid="uid://cghtqrc6uo2ur"]
 
-[ext_resource type="Script" path="res://src/player/ui/hud_view.gd" id="1"]
+[ext_resource type="Script" uid="uid://2m47ijnlxuql" path="res://src/player/ui/hud_view.gd" id="1"]
 
-[node name="HudView" type="CanvasLayer"]
+[node name="HudView" type="CanvasLayer" unique_id=629672262]
 script = ExtResource("1")

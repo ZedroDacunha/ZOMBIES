@@ -1,9 +1,6 @@
-[gd_scene load_steps=2 format=3 uid="uid://house_test_scene_01"]
+[gd_scene format=3 uid="uid://y4magdxn4o8o"]
 
-[ext_resource type="Script" path="res://src/world/buildings/house_test_scene.gd" id="1"]
+[ext_resource type="Script" uid="uid://cwjdymrmgonnk" path="res://src/world/buildings/house_test_scene.gd" id="1"]
 
-[node name="HouseTestScene" type="Node3D"]
+[node name="HouseTestScene" type="Node3D" unique_id=1558915266]
 script = ExtResource("1")
-house_seed = 42
-building_id = "casa_fronteiriça_01"
-player_start = Vector2(6, -2.5)

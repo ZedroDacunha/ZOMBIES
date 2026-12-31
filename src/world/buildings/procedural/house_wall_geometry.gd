@@ -8,6 +8,11 @@ static func wall_axis(wall: Dictionary) -> int:
 	return int(wall.get("axis", 0))
 
 static func wall_thickness(wall: Dictionary) -> float:
+	var wall_type: String = str(wall.get("type", ""))
+	if wall_type == "partition":
+		return 0.15
+	if wall_type in ["facade", "rear", "left", "right"]:
+		return 0.20
 	return float(wall.get("depth", 0.2)) if wall_axis(wall) == 0 else float(wall.get("width", 0.2))
 
 static func wall_plane(wall: Dictionary) -> float:

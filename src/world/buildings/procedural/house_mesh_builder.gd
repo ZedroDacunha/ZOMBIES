@@ -260,6 +260,8 @@ func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) 
 
 	var cursor: float = start
 	var face_materials: Array = _wall_face_materials(wall)
+	# Faixas auxiliares não pertencem ao volume da alvenaria; o sólido chega
+	# continuamente ao topo definido pela planta sem segmentos sobrepostos.
 	for opening: Dictionary in openings:
 		var opening_start: float = clampf(float(opening["start"]), start, wall_finish)
 		var opening_end: float = clampf(float(opening["end"]), start, wall_finish)
@@ -268,48 +270,41 @@ func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) 
 		if opening_start > cursor:
 			_add_wall_segment(
 				root, wall, axis, cursor, opening_start, 0.0, height,
-				face_materials, absf(cursor - start) <= 0.001, false
+				face_materials
 			)
 		var lower: float = float(opening["bottom"])
 		var upper: float = float(opening["top"])
 		if lower > 0.0:
-			_add_wall_segment(root, wall, axis, opening_start, opening_end, 0.0, lower, face_materials, false, false)
+			_add_wall_segment(root, wall, axis, opening_start, opening_end, 0.0, lower, face_materials)
 		if upper < height:
-			_add_wall_segment(root, wall, axis, opening_start, opening_end, upper, height, face_materials, false, false)
+			_add_wall_segment(root, wall, axis, opening_start, opening_end, upper, height, face_materials)
 		cursor = opening_end
 	if cursor < wall_finish:
 		_add_wall_segment(
 			root, wall, axis, cursor, wall_finish, 0.0, height,
-			face_materials, absf(cursor - start) <= 0.001, true
+			face_materials
 		)
 
 
 func _add_wall_segment(
 	root: Node3D,
 	wall: Dictionary,
-	axis: int,
+	_axis: int,
 	start: float,
 	finish: float,
 	bottom: float,
 	top: float,
-	face_materials: Array,
-	extend_start: bool,
-	extend_finish: bool
+	face_materials: Array
 ) -> void:
 	if finish - start <= 0.001 or top - bottom <= 0.001:
 		return
 	var thickness: float = HouseWallGeometry.wall_thickness(wall)
-	# A sobreposição de 12 mm existe somente nos extremos reais da parede,
-	# para fechar os cantos. Os limites de vãos permanecem exatos e sem invasão.
-	const CORNER_JOIN_OVERLAP: float = 0.012
-	var joined_start: float = start - CORNER_JOIN_OVERLAP if extend_start else start
-	var joined_finish: float = finish + CORNER_JOIN_OVERLAP if extend_finish else finish
 	HouseWallGeometry.place_box_from_bounds(
 		root,
 		"WallSegment_%03d" % root.get_child_count(),
 		wall,
-		joined_start,
-		joined_finish,
+		start,
+		finish,
 		bottom,
 		top,
 		-thickness * 0.5,
