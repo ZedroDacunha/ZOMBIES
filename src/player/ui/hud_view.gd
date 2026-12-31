@@ -300,19 +300,7 @@ func _build_mobile_controls(root: Control) -> void:
 	look_area.look_dragged.connect(_on_mobile_look_dragged)
 	root.add_child(look_area)
 
-	var dpad := Control.new()
-	dpad.name = "MobileDPad"
-	dpad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	dpad.offset_left = 18.0
-	dpad.offset_top = -174.0
-	dpad.offset_right = 190.0
-	dpad.offset_bottom = -14.0
-	dpad.mouse_filter = Control.MOUSE_FILTER_PASS
-	root.add_child(dpad)
-	_add_mobile_move_button(dpad, "MoveForward", "↑", "move_forward", Vector2(58.0, 0.0))
-	_add_mobile_move_button(dpad, "MoveLeft", "←", "move_left", Vector2(0.0, 56.0))
-	_add_mobile_move_button(dpad, "MoveBackward", "↓", "move_backward", Vector2(58.0, 56.0))
-	_add_mobile_move_button(dpad, "MoveRight", "→", "move_right", Vector2(116.0, 56.0))
+	_build_mobile_move_stick(root)
 
 	var actions := VBoxContainer.new()
 	actions.name = "MobileActions"
@@ -328,21 +316,30 @@ func _build_mobile_controls(root: Control) -> void:
 	_add_mobile_action_button(actions, "CameraButton", "C", _on_mobile_camera_pressed)
 	_add_mobile_action_button(actions, "InventoryMobileButton", "BOLSA", _on_inventory_button_pressed)
 
-func _add_mobile_move_button(parent: Control, node_name: String, caption: String, action: String, position: Vector2) -> void:
-	var button := Button.new()
-	button.name = node_name
-	button.text = caption
-	button.position = position
-	button.size = Vector2(56.0, 56.0)
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 24)
-	button.add_theme_color_override("font_color", Color(0.92, 0.94, 0.9, 0.95))
-	button.add_theme_stylebox_override("normal", _mobile_button_style(Color(0.035, 0.045, 0.04, 0.48)))
-	button.add_theme_stylebox_override("pressed", _mobile_button_style(Color(0.28, 0.34, 0.28, 0.82)))
-	button.button_down.connect(func() -> void: Input.action_press(action))
-	button.button_up.connect(func() -> void: Input.action_release(action))
-	parent.add_child(button)
-	mobile_action_buttons[node_name] = button
+func _build_mobile_move_stick(root: Control) -> void:
+	var stick := MobileMoveStick.new()
+	stick.name = "MobileMoveStick"
+	stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	stick.offset_left = 22.0
+	stick.offset_top = -176.0
+	stick.offset_right = 174.0
+	stick.offset_bottom = -24.0
+	stick.stick_changed.connect(_on_mobile_move_stick_changed)
+	root.add_child(stick)
+
+func _on_mobile_move_stick_changed(value: Vector2) -> void:
+	# Converte o analógico em intensidades contínuas para o InputMap existente.
+	_set_mobile_action_strength("move_right", maxf(value.x, 0.0))
+	_set_mobile_action_strength("move_left", maxf(-value.x, 0.0))
+	_set_mobile_action_strength("move_backward", maxf(value.y, 0.0))
+	_set_mobile_action_strength("move_forward", maxf(-value.y, 0.0))
+
+func _set_mobile_action_strength(action: String, strength: float) -> void:
+	var safe_strength: float = clampf(strength, 0.0, 1.0)
+	if safe_strength <= 0.001:
+		Input.action_release(action)
+	else:
+		Input.action_press(action, safe_strength)
 
 func _add_mobile_action_button(parent: VBoxContainer, node_name: String, caption: String, callback: Callable) -> void:
 	var button := Button.new()
@@ -369,7 +366,7 @@ func _mobile_button_style(color: Color) -> StyleBoxFlat:
 func _on_mobile_look_dragged(relative: Vector2) -> void:
 	if camera_rig == null or hud_system == null or hud_system.inventory_open:
 		return
-	camera_rig.apply_mouse_motion(relative * 1.35)
+	camera_rig.apply_mouse_motion(relative * 1.7)
 
 func _on_mobile_interact_pressed() -> void:
 	var scene := get_parent()
@@ -434,5 +431,7 @@ func _on_inventory_close_pressed() -> void:
 	set_inventory_open(false)
 
 func _exit_tree() -> void:
+	for action: String in ["move_forward", "move_backward", "move_left", "move_right"]:
+		Input.action_release(action)
 	if camera_rig != null:
 		camera_rig.set_mouse_look_enabled(true)
