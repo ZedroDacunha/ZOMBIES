@@ -4,16 +4,16 @@ extends Control
 
 signal stick_changed(value: Vector2)
 
-@export_range(24.0, 100.0, 1.0) var radius: float = 62.0
-@export_range(0.0, 0.35, 0.01) var deadzone: float = 0.12
-@export_range(12.0, 40.0, 1.0) var knob_radius: float = 25.0
+@export_range(24.0, 110.0, 1.0) var radius: float = 82.0
+@export_range(0.0, 0.35, 0.01) var deadzone: float = 0.08
+@export_range(12.0, 48.0, 1.0) var knob_radius: float = 32.0
 
 var _touch_index: int = -1
 var _mouse_active: bool = false
 var _value: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(152.0, 152.0)
+	custom_minimum_size = Vector2(200.0, 200.0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	queue_redraw()
 
@@ -23,7 +23,10 @@ func calculate_stick_vector(offset: Vector2) -> Vector2:
 	if magnitude <= deadzone:
 		return Vector2.ZERO
 	var remapped_magnitude: float = (magnitude - deadzone) / (1.0 - deadzone)
-	return normalized_offset.normalized() * remapped_magnitude
+	# Curva ligeiramente mais responsiva: pequenos deslocamentos já movem
+	# o personagem, sem perder a precisão perto do centro.
+	var response: float = pow(remapped_magnitude, 0.82)
+	return normalized_offset.normalized() * response
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
