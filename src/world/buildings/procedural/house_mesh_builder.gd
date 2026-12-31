@@ -11,6 +11,9 @@ var trim_material: StandardMaterial3D
 var wood_material: StandardMaterial3D
 var concrete_material: StandardMaterial3D
 var ceiling_material: StandardMaterial3D
+var interior_wall_material: StandardMaterial3D
+var reveal_wall_material: StandardMaterial3D
+var baseboard_material: StandardMaterial3D
 
 func _init() -> void:
 	pass
@@ -21,6 +24,14 @@ func _ensure_materials(seed: int) -> void:
 	# A escala de amostragem fica contínua em metros; 0.125 evita repetir a
 	# textura não tileável dentro do trecho principal da fachada (8 m por tile).
 	wall_material.uv1_scale = Vector3(0.125, 0.125, 1.0)
+	if interior_wall_material == null:
+		interior_wall_material = wall_material.duplicate() as StandardMaterial3D
+		interior_wall_material.albedo_color = Color(0.92, 0.90, 0.84, 1.0)
+	if reveal_wall_material == null:
+		reveal_wall_material = wall_material.duplicate() as StandardMaterial3D
+		reveal_wall_material.albedo_color = Color(0.86, 0.82, 0.74, 1.0)
+	if baseboard_material == null:
+		baseboard_material = _make_material(Color(0.43, 0.41, 0.37, 1.0), 0.90)
 	if floor_material == null:
 		floor_material = HouseSurfaceFactory.create_surface(seed + 11, HouseSurfaceFactory.SurfaceKind.CERAMIC)
 	if roof_material == null:
@@ -59,6 +70,7 @@ func build(plan: HousePlan) -> Node3D:
 	_build_floors(root, plan)
 	_build_boundary_walls(root, plan)
 	_build_interior_walls(root, plan)
+	_build_interior_baseboards(root, plan)
 	HouseRoofBuilder.new().build(root, plan, roof_material, concrete_material, ceiling_material, wood_material, wall_material)
 	HouseExteriorDetailBuilder.new().build(root, plan, concrete_material, wood_material, metal_material, HouseSurfaceFactory.create_surface(plan.seed + 89, HouseSurfaceFactory.SurfaceKind.SOIL))
 	_build_doors(root, plan)
@@ -184,8 +196,25 @@ func _build_boundary_walls(root: Node3D, plan: HousePlan) -> void:
 			_add_wall_box(root, x, z, width, depth, height, 0.0, wall_material, "BoundaryWall")
 
 func _build_interior_walls(root: Node3D, plan: HousePlan) -> void:
-	for wall in plan.interior_walls:
+	for wall: Dictionary in plan.interior_walls:
 		_build_wall_with_openings(root, wall, plan)
+
+
+func _wall_face_materials(wall: Dictionary) -> Array:
+	var wall_type: String = str(wall.get("type", ""))
+	var positive_n_material: Material = wall_material
+	var negative_n_material: Material = interior_wall_material
+	if wall_type == "partition":
+		positive_n_material = interior_wall_material
+	return [
+		positive_n_material,
+		negative_n_material,
+		reveal_wall_material,
+		reveal_wall_material,
+		reveal_wall_material,
+		reveal_wall_material
+	]
+
 
 func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) -> void:
 	var axis: int = int(wall.get("axis", 0))
@@ -193,57 +222,88 @@ func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) 
 	var start: float = float(wall.get("x", 0.0)) if horizontal else float(wall.get("z", 0.0))
 	var length: float = float(wall.get("width", 1.0)) if horizontal else float(wall.get("depth", 1.0))
 	var wall_position: float = float(wall.get("z", 0.0)) if horizontal else float(wall.get("x", 0.0))
-	var thickness: float = float(wall.get("depth", 0.2)) if horizontal else float(wall.get("width", 0.2))
 	var height: float = float(wall.get("height", plan.floor_height))
+	var wall_finish: float = start + length
 	var openings: Array[Dictionary] = []
 	var door_floor_offset: float = _door_floor_offset(plan)
 
-	for door in plan.doors:
+	for door: Dictionary in plan.doors:
 		if int(door.get("axis", -1)) != axis:
 			continue
 		var coordinate: float = float(door.get("z", 0.0)) if horizontal else float(door.get("x", 0.0))
-		if absf(coordinate - wall_position) > thickness + 0.08:
+		if absf(coordinate - wall_position) > HouseWallGeometry.wall_thickness(wall) + 0.08:
 			continue
 		var center: float = float(door.get("x", 0.0)) if horizontal else float(door.get("z", 0.0))
-		openings.append({"start": center - float(door.get("width", 0.9)) * 0.5, "end": center + float(door.get("width", 0.9)) * 0.5, "bottom": 0.0, "top": float(door.get("height", 2.1)) + door_floor_offset, "kind": "door"})
-	for window in plan.windows:
+		openings.append({
+			"start": center - float(door.get("width", 0.9)) * 0.5,
+			"end": center + float(door.get("width", 0.9)) * 0.5,
+			"bottom": 0.0,
+			"top": float(door.get("height", 2.1)) + door_floor_offset,
+			"kind": "door"
+		})
+	for window: Dictionary in plan.windows:
 		if int(window.get("axis", -1)) != axis:
 			continue
 		var coordinate: float = float(window.get("z", 0.0)) if horizontal else float(window.get("x", 0.0))
-		if absf(coordinate - wall_position) > thickness + 0.08:
+		if absf(coordinate - wall_position) > HouseWallGeometry.wall_thickness(wall) + 0.08:
 			continue
 		var center: float = float(window.get("x", 0.0)) if horizontal else float(window.get("z", 0.0))
 		var sill: float = float(window.get("sill_height", 0.9)) + door_floor_offset
-		openings.append({"start": center - float(window.get("width", 1.0)) * 0.5, "end": center + float(window.get("width", 1.0)) * 0.5, "bottom": sill, "top": sill + float(window.get("height", 1.2)), "kind": "window"})
+		openings.append({
+			"start": center - float(window.get("width", 1.0)) * 0.5,
+			"end": center + float(window.get("width", 1.0)) * 0.5,
+			"bottom": sill,
+			"top": sill + float(window.get("height", 1.2)),
+			"kind": "window"
+		})
 	openings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["start"]) < float(b["start"]))
 
 	var cursor: float = start
-	for opening in openings:
-		var opening_start: float = clampf(float(opening["start"]), start, start + length)
-		var opening_end: float = clampf(float(opening["end"]), start, start + length)
+	var face_materials: Array = _wall_face_materials(wall)
+	for opening: Dictionary in openings:
+		var opening_start: float = clampf(float(opening["start"]), start, wall_finish)
+		var opening_end: float = clampf(float(opening["end"]), start, wall_finish)
 		if opening_end <= opening_start or opening_start < cursor:
 			continue
 		if opening_start > cursor:
-			_add_wall_segment(root, wall, axis, cursor, opening_start, 0.0, height, wall_material)
+			_add_wall_segment(
+				root, wall, axis, cursor, opening_start, 0.0, height,
+				face_materials, absf(cursor - start) <= 0.001, false
+			)
 		var lower: float = float(opening["bottom"])
 		var upper: float = float(opening["top"])
 		if lower > 0.0:
-			_add_wall_segment(root, wall, axis, opening_start, opening_end, 0.0, lower, wall_material)
+			_add_wall_segment(root, wall, axis, opening_start, opening_end, 0.0, lower, face_materials, false, false)
 		if upper < height:
-			_add_wall_segment(root, wall, axis, opening_start, opening_end, upper, height, wall_material)
+			_add_wall_segment(root, wall, axis, opening_start, opening_end, upper, height, face_materials, false, false)
 		cursor = opening_end
-	if cursor < start + length:
-		_add_wall_segment(root, wall, axis, cursor, start + length, 0.0, height, wall_material)
+	if cursor < wall_finish:
+		_add_wall_segment(
+			root, wall, axis, cursor, wall_finish, 0.0, height,
+			face_materials, absf(cursor - start) <= 0.001, true
+		)
 
-func _add_wall_segment(root: Node3D, wall: Dictionary, axis: int, start: float, finish: float, bottom: float, top: float, material: StandardMaterial3D) -> void:
+
+func _add_wall_segment(
+	root: Node3D,
+	wall: Dictionary,
+	axis: int,
+	start: float,
+	finish: float,
+	bottom: float,
+	top: float,
+	face_materials: Array,
+	extend_start: bool,
+	extend_finish: bool
+) -> void:
 	if finish - start <= 0.001 or top - bottom <= 0.001:
 		return
 	var thickness: float = HouseWallGeometry.wall_thickness(wall)
-	# Pequena sobreposição nas extremidades elimina frestas de iluminação entre
-	# segmentos e encontros em L/T. O avanço fica sob os montantes/vergas dos vãos.
+	# A sobreposição de 12 mm existe somente nos extremos reais da parede,
+	# para fechar os cantos. Os limites de vãos permanecem exatos e sem invasão.
 	const CORNER_JOIN_OVERLAP: float = 0.012
-	var joined_start: float = start - CORNER_JOIN_OVERLAP
-	var joined_finish: float = finish + CORNER_JOIN_OVERLAP
+	var joined_start: float = start - CORNER_JOIN_OVERLAP if extend_start else start
+	var joined_finish: float = finish + CORNER_JOIN_OVERLAP if extend_finish else finish
 	HouseWallGeometry.place_box_from_bounds(
 		root,
 		"WallSegment_%03d" % root.get_child_count(),
@@ -254,10 +314,71 @@ func _add_wall_segment(root: Node3D, wall: Dictionary, axis: int, start: float, 
 		top,
 		-thickness * 0.5,
 		thickness * 0.5,
-		material,
+		wall_material,
 		true,
-		true
+		true,
+		face_materials
 	)
+
+
+func _build_interior_baseboards(root: Node3D, plan: HousePlan) -> void:
+	var baseboard_index: int = 0
+	for wall: Dictionary in plan.interior_walls:
+		var wall_type: String = str(wall.get("type", ""))
+		if wall_type not in ["facade", "rear", "left", "right", "partition"]:
+			continue
+		var axis: int = HouseWallGeometry.wall_axis(wall)
+		var wall_t: float = HouseWallGeometry.wall_thickness(wall)
+		var wall_start: float = HouseWallGeometry.u_start(wall)
+		var wall_finish: float = wall_start + HouseWallGeometry.u_length(wall)
+		var wall_coordinate: float = float(wall.get("z", 0.0)) if axis == 0 else float(wall.get("x", 0.0))
+		var face_bounds: Array[Vector2] = []
+		if wall_type == "partition":
+			face_bounds.append(Vector2(-wall_t * 0.5 - 0.015, -wall_t * 0.5 + 0.002))
+			face_bounds.append(Vector2(wall_t * 0.5 - 0.002, wall_t * 0.5 + 0.015))
+		else:
+			face_bounds.append(Vector2(-wall_t * 0.5 - 0.015, -wall_t * 0.5 + 0.002))
+
+		var door_openings: Array[Dictionary] = []
+		for door: Dictionary in plan.doors:
+			if int(door.get("axis", -1)) != axis:
+				continue
+			var door_coordinate: float = float(door.get("z", 0.0)) if axis == 0 else float(door.get("x", 0.0))
+			if absf(door_coordinate - wall_coordinate) > wall_t + 0.08:
+				continue
+			var center_u: float = float(door.get("x", 0.0)) if axis == 0 else float(door.get("z", 0.0))
+			var half_width: float = float(door.get("width", 0.9)) * 0.5
+			# O rodapé termina no limite externo do alisar de 60 mm.
+			door_openings.append({
+				"start": center_u - half_width - 0.06,
+				"end": center_u + half_width + 0.06
+			})
+		door_openings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["start"]) < float(b["start"]))
+
+		for side_index: int in range(face_bounds.size()):
+			var n_bounds: Vector2 = face_bounds[side_index]
+			var cursor: float = wall_start
+			for opening: Dictionary in door_openings:
+				var opening_start: float = clampf(float(opening["start"]), wall_start, wall_finish)
+				var opening_end: float = clampf(float(opening["end"]), wall_start, wall_finish)
+				if opening_end <= opening_start:
+					continue
+				if opening_start > cursor + 0.001:
+					HouseWallGeometry.place_box_from_bounds(
+						root, "InteriorBaseboard_%03d" % baseboard_index, wall,
+						cursor, opening_start, 0.0, 0.09,
+						n_bounds.x, n_bounds.y, baseboard_material
+					)
+					baseboard_index += 1
+				cursor = maxf(cursor, opening_end)
+			if cursor < wall_finish - 0.001:
+				HouseWallGeometry.place_box_from_bounds(
+					root, "InteriorBaseboard_%03d" % baseboard_index, wall,
+					cursor, wall_finish, 0.0, 0.09,
+					n_bounds.x, n_bounds.y, baseboard_material
+				)
+				baseboard_index += 1
+
 
 func _add_wall_box(root: Node3D, x: float, z: float, width: float, depth: float, height: float, bottom: float, material: StandardMaterial3D, node_name: String) -> void:
 	_add_box_with_collision(root, Vector3(width, height, depth), Vector3(x + width * 0.5, bottom + height * 0.5, z + depth * 0.5), material, node_name)
@@ -450,7 +571,7 @@ func _build_door_static_frame(
 	# Verga simétrica: centralizada e prolongada pela largura do frame em cada lado.
 	var header := HouseWallGeometry.place_box_from_bounds(
 		root, "DoorFrameHeader_%s" % uuid, wall,
-		u_min - frame_width, u_max + frame_width, floor_y + height - frame_width, floor_y + height,
+		u_min, u_max, floor_y + height - frame_width, floor_y + height,
 		frame_n_min, frame_n_max, frame_material
 	)
 	if header != null:
@@ -459,7 +580,7 @@ func _build_door_static_frame(
 
 	# Alisares em relevo, com offset explícito nas duas faces da alvenaria.
 	var casing_width: float = 0.06
-	var casing_depth: float = 0.008
+	var casing_depth: float = 0.016
 	for face_index: int in 2:
 		var face_n: float = wall_t * 0.5 + 0.002 if face_index == 0 else -wall_t * 0.5 - 0.002
 		var casing_n_min: float = face_n - casing_depth * 0.5
@@ -777,8 +898,10 @@ func _build_windows(root: Node3D, plan: HousePlan) -> void:
 		var y_max: float = y_min + height
 		var wall_t: float = HouseWallGeometry.wall_thickness(wall)
 		var frame_width: float = 0.045
-		var frame_n_min: float = -wall_t * 0.40
-		var frame_n_max: float = wall_t * 0.40
+		# A esquadria fica deslocada para a face externa: restam 8 cm de
+		# alvenaria/requadro entre seu plano interno e a face interna da parede.
+		var frame_n_min: float = maxf(-0.02, -wall_t * 0.5 + 0.01)
+		var frame_n_max: float = minf(0.06, wall_t * 0.5 - 0.01)
 		var window_node := ProceduralWindow.new()
 		window_node.name = "Window_%s" % uuid
 		HouseWallGeometry.orient_node(window_node, wall, u_center, (y_min + y_max) * 0.5, 0.0)
@@ -811,7 +934,7 @@ func _build_windows(root: Node3D, plan: HousePlan) -> void:
 
 		# Trilhos inferior e superior em duas pistas separadas.
 		for track_index: int in 2:
-			var track_n: float = -0.018 if track_index == 0 else 0.018
+			var track_n: float = -0.006 if track_index == 0 else 0.034
 			HouseWallGeometry.place_local_box_from_bounds(
 				window_node, "WindowTrackBottom_%d" % track_index, wall, u_center, (y_min + y_max) * 0.5, 0.0,
 				u_min + frame_width, u_max - frame_width,
@@ -830,13 +953,13 @@ func _build_windows(root: Node3D, plan: HousePlan) -> void:
 			window_node, wall, uuid, "Front",
 			u_center, (y_min + y_max) * 0.5,
 			u_min + frame_width, center_u + 0.018, y_min + frame_width, y_max - frame_width,
-			0.020
+			0.036
 		)
 		_build_window_sliding_leaf(
 			window_node, wall, uuid, "Rear",
 			u_center, (y_min + y_max) * 0.5,
 			center_u - 0.018, u_max - frame_width, y_min + frame_width, y_max - frame_width,
-			-0.020
+			-0.004
 		)
 		HouseWallGeometry.place_local_box_from_bounds(
 			window_node, "WindowCentralLatch", wall, u_center, (y_min + y_max) * 0.5, 0.0,
@@ -945,6 +1068,8 @@ func _build_window_security_grille(
 
 	var bar_n_min: float = grille_plane_n - 0.010
 	var bar_n_max: float = grille_plane_n + 0.010
+	var anchor_n_min: float = maxf(0.05, wall_t * 0.5 - 0.045)
+	var anchor_n_max: float = wall_t * 0.5 + 0.055
 	var frame_t: float = 0.025
 	HouseWallGeometry.place_local_box_from_bounds(
 		grille, "GrilleFrameLeft", wall, u_center, (y_min + y_max) * 0.5, grille_plane_n,
@@ -997,7 +1122,7 @@ func _build_window_security_grille(
 			wall, u_center, (y_min + y_max) * 0.5, grille_plane_n,
 			anchor_u - 0.025, anchor_u + 0.025,
 			anchor_y - 0.018, anchor_y + 0.018,
-			grille_plane_n - 0.050, grille_plane_n + 0.010, metal_material
+			anchor_n_min, anchor_n_max, metal_material
 		)
 		if anchor != null:
 			anchor.set_meta("anchored_into_masonry", true)
