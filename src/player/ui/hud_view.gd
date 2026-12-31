@@ -146,6 +146,11 @@ func _build_interface() -> void:
 	if mobile_controls_visible:
 		hint.text = "Arraste o lado direito para olhar"
 		hint.offset_right = 360.0
+		vitals_anchor.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		vitals_anchor.offset_left = 16.0
+		vitals_anchor.offset_top = 42.0
+		vitals_anchor.offset_right = 224.0
+		vitals_anchor.offset_bottom = 98.0
 		_build_mobile_controls(root)
 
 	crosshair = Label.new()
@@ -212,6 +217,8 @@ func _build_interface() -> void:
 	inventory_button.add_child(button_content)
 	inventory_button.pressed.connect(_on_inventory_button_pressed)
 	root.add_child(inventory_button)
+	if mobile_controls_visible:
+		inventory_button.visible = false
 
 	inventory_panel = PanelContainer.new()
 	inventory_panel.name = "InventoryPlaceholder"
