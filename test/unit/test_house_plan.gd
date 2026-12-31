@@ -159,6 +159,38 @@ func test_room_names_brazilian_typology() -> void:
 	assert_true(names.has("sala"))
 	assert_true(names.has("cozinha"))
 	assert_true(names.has("quarto_1"))
+	assert_true(names.has("banheiro"))
+	assert_true(names.has("lavanderia"))
+	assert_true(names.has("hall"))
+	assert_eq(names.size(), 6)
+
+func test_terrea_rooms_do_not_overlap_walls_or_each_other() -> void:
+	for dimensions: Vector2 in [Vector2(8.8, 12.35), Vector2(12.0, 14.0), Vector2(7.0, 11.0)]:
+		var plan: HousePlan = _build_terrea(42, "topology", dimensions.x, dimensions.y)
+		var hall: Dictionary = plan.get_room_by_name("hall")
+		assert_almost_eq(float(hall["width"]), 1.20, 0.001)
+		var bounds: Array[AABB] = []
+		for room: Dictionary in plan.rooms:
+			var inner := AABB(Vector3(float(room["x"]), 0.0, float(room["z"])),
+				Vector3(float(room["width"]), plan.floor_height, float(room["depth"]))).grow(-0.001)
+			for other: AABB in bounds:
+				assert_false(inner.intersects(other))
+			bounds.append(inner)
+			for wall: Dictionary in plan.interior_walls:
+				var solid := AABB(Vector3(float(wall["x"]), 0.0, float(wall["z"])),
+					Vector3(float(wall["width"]), float(wall["height"]), float(wall["depth"])))
+				assert_false(inner.intersects(solid), "Parede invade " + str(room["name"]))
+		var bathroom_has_hall_access: bool = false
+		var bedroom_has_hall_access: bool = false
+		for door: Dictionary in plan.doors:
+			var a: Variant = door.get("room_a")
+			var b: Variant = door.get("room_b")
+			if a == 5 and b == 3:
+				bathroom_has_hall_access = true
+			if a == 5 and b == 2:
+				bedroom_has_hall_access = true
+		assert_true(bathroom_has_hall_access)
+		assert_true(bedroom_has_hall_access)
 
 func test_doors_have_required_keys() -> void:
 	var plan: HousePlan = _build_terrea()
@@ -347,7 +379,11 @@ func test_mesh_builder_recognizes_door_openings() -> void:
 	for child in scene.get_children():
 		if child.name.begins_with("Door_"):
 			door_count += 1
-	assert_eq(door_count, plan.doors.size())
+	var physical_doors: int = 0
+	for door: Dictionary in plan.doors:
+		if str(door.get("type")) != "passage":
+			physical_doors += 1
+	assert_eq(door_count, physical_doors)
 
 func test_procedural_door_has_independent_lock_and_open_state() -> void:
 	var door := ProceduralDoor.new()
@@ -444,7 +480,7 @@ func test_front_window_has_a_masonry_pier_between_it_and_entrance() -> void:
 		if str(door.get("type", "")) == "entrance":
 			entrance = door
 	for window: Dictionary in plan.windows:
-		if str(window.get("wall_side", "")) == "front":
+		if str(window.get("name", "")) == "sala_frontal":
 			front_window = window
 	assert_false(entrance.is_empty())
 	assert_false(front_window.is_empty())
@@ -502,6 +538,34 @@ func test_door_frame_header_is_centered_on_opening_and_stops_at_lintel_height() 
 	assert_almost_eq(_world_aabb(right_jamb).position.y, floor_offset, 0.001)
 	assert_almost_eq(_world_aabb(right_jamb).end.y, floor_offset + opening_height - 0.045, 0.001)
 
+func test_residential_doors_have_embedded_frames_and_three_hinges() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	for data: Dictionary in plan.doors:
+		if str(data.get("type")) == "passage":
+			continue
+		var uuid: String = str(data.get("uuid"))
+		var pivot := scene.get_node("Door_%s" % uuid) as ProceduralDoor
+		var header := scene.get_node("DoorFrameHeader_%s" % uuid) as MeshInstance3D
+		var expected: float = 0.15 if str(pivot.get_meta("wall_type")) == "partition" else 0.20
+		assert_almost_eq(float(header.get_meta("wall_n_max")) - float(header.get_meta("wall_n_min")), expected, 0.002)
+		assert_almost_eq(float(header.get_meta("opening_center_u")),
+			(float(pivot.get_meta("opening_u_min")) + float(pivot.get_meta("opening_u_max"))) * 0.5, 0.001)
+		for side: String in ["Left", "Right"]:
+			var jamb := scene.get_node("DoorFrame%s_%s" % [side, uuid]) as MeshInstance3D
+			var arrays: Array = jamb.mesh.surface_get_arrays(0)
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for normal: Vector3 in normals:
+				assert_true(normal.y < 0.9, "Face de contato da ombreira duplicada")
+		for index: int in 3:
+			var hinge := pivot.get_node("DoorHingeBarrel_%d" % index) as MeshInstance3D
+			assert_almost_eq(hinge.position.x, 0.0, 0.001)
+			assert_almost_eq(hinge.position.z, 0.0, 0.001)
+		assert_not_null(pivot.get_node_or_null("DoorLever_0"))
+		assert_not_null(pivot.get_node_or_null("DoorLever_1"))
+
 func test_door_leaf_pivot_is_at_hinge_and_leaf_fits_inside_jambs() -> void:
 	var plan: HousePlan = _build_terrea()
 	var entrance: Dictionary = plan.doors_of_type("entrance")[0]
@@ -527,8 +591,8 @@ func test_door_leaf_pivot_is_at_hinge_and_leaf_fits_inside_jambs() -> void:
 	var rear_panel := pivot.get_node("DoorPanel_1_0_0") as MeshInstance3D
 	assert_not_null(front_panel)
 	assert_not_null(rear_panel)
-	assert_true(float(front_panel.get_meta("wall_n_min")) > 0.045 * 0.5)
-	assert_true(float(rear_panel.get_meta("wall_n_max")) < -0.045 * 0.5)
+	assert_true(float(front_panel.get_meta("wall_n_max")) < 0.045 * 0.5)
+	assert_true(float(rear_panel.get_meta("wall_n_min")) > -0.045 * 0.5)
 	assert_true(pivot.set_open(true))
 	assert_true(pivot.target_rotation_y < pivot.closed_rotation_y)
 	pivot._process(1.0)
@@ -1111,7 +1175,8 @@ func test_sealed_ceiling_and_closed_gables_do_not_intrude_below_wall_top() -> vo
 				(vertices[triangle_start + 1] - vertices[triangle_start])
 				.cross(vertices[triangle_start + 2] - vertices[triangle_start])
 			).normalized()
-			assert_true(geometric_normal.dot(normals[triangle_start]) > 0.99)
+			# Godot usa winding horário para a face frontal.
+			assert_true(geometric_normal.dot(normals[triangle_start]) < -0.99)
 		for vertex: Vector3 in vertices:
 			var world_vertex: Vector3 = gable.global_transform * vertex
 			assert_true(world_vertex.y >= plan.floor_height - 0.001)

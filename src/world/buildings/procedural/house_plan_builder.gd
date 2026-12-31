@@ -18,6 +18,9 @@ func build_casa_terrea(seed: int, building_uuid: String, lot_width: float = 12.0
 	plan.lot_width = lot_width
 	plan.lot_depth = lot_depth
 	plan.floor_height = _rng.randf_range(2.80, 3.00)
+	# A topologia exige espaço para o hall e para as duas portas laterais.
+	if lot_width < 7.0 or lot_depth < 11.0:
+		return plan
 	_build_boundary_walls(plan, lot_width, lot_depth)
 	_build_casa_terrea_layout(plan, lot_width, lot_depth)
 	return plan
@@ -53,67 +56,103 @@ func _build_boundary_walls(plan: HousePlan, lot_width: float, lot_depth: float) 
 func _build_casa_terrea_layout(plan: HousePlan, lot_width: float, lot_depth: float) -> void:
 	var h: float = plan.floor_height
 	var t: float = plan.outer_wall_thickness
-	var inner: float = plan.inner_wall_thickness
-	var house_front: float = 3.2
-	var house_back: float = lot_depth - 0.2
-	var house_left: float = 0.2
-	var house_right: float = lot_width - 0.2
+	var p: float = plan.inner_wall_thickness
+	var front: float = 3.2
+	var back: float = lot_depth - 0.2
+	var left: float = 0.2
+	var right: float = lot_width - 0.2
+	var x0: float = left + t
+	var x1: float = right - t
+	var z0: float = front + t
+	var z1: float = back - t
+	var width: float = x1 - x0
+	var depth: float = z1 - z0
+	# Reserva a sequência antiga para preservar IDs de portas, janelas e portão.
+	var legacy: Array[String] = []
+	for i: int in 25:
+		legacy.append(_uuids.generate())
 
-	var room_specs: Array[Dictionary] = [
-		{"name": "varanda", "x": 0.5, "z": 0.5, "width": lot_width - 1.0, "depth": 2.4},
-		{"name": "sala", "x": 0.4, "z": 3.4, "width": 5.5, "depth": 4.8},
-		{"name": "cozinha", "x": 6.1, "z": 3.4, "width": 5.4, "depth": 4.8},
-		{"name": "banheiro", "x": 6.2, "z": 8.5, "width": 2.5, "depth": 2.2},
-		{"name": "quarto_1", "x": 0.4, "z": 8.5, "width": 5.5, "depth": 4.8},
-		{"name": "area_servico", "x": 8.9, "z": 8.5, "width": 2.5, "depth": 2.2},
-	]
-	for spec in room_specs:
-		var room: Dictionary = spec.duplicate()
-		room["uuid"] = _uuids.generate()
-		room["floor_level"] = 0.0
-		plan.rooms.append(room)
+	_add_wall(plan, left, front, right - left, t, 0, h, "facade")
+	plan.interior_walls[-1]["uuid"] = legacy[6]
+	_add_wall(plan, left, back - t, right - left, t, 0, h, "rear")
+	plan.interior_walls[-1]["uuid"] = legacy[7]
+	_add_wall(plan, left, front, t, back - front, 1, h, "left")
+	plan.interior_walls[-1]["uuid"] = legacy[8]
+	_add_wall(plan, right - t, front, t, back - front, 1, h, "right")
+	plan.interior_walls[-1]["uuid"] = legacy[9]
 
-	# Paredes perimetrais da edificação: os vãos são recortados no mesh builder.
-	_add_wall(plan, house_left, house_front, house_right - house_left, t, 0, h, "facade")
-	_add_wall(plan, house_left, house_back - t, house_right - house_left, t, 0, h, "rear")
-	_add_wall(plan, house_left, house_front, t, house_back - house_front, 1, h, "left")
-	_add_wall(plan, house_right - t, house_front, t, house_back - house_front, 1, h, "right")
+	# O hall mantém 1,20 m livres. As demais medidas acompanham a casca.
+	var usable_width: float = width - 1.20 - 2.0 * p
+	var xl: float = x0 + usable_width * 3.30 / 6.50
+	var hall_left: float = xl + p
+	var hall_right: float = hall_left + 1.20
+	var xr: float = hall_right + p
+	var longitudinal: float = depth - 3.0 * p
+	var sala_end: float = z0 + longitudinal * 3.55 / 8.10
+	var quarto_end: float = maxf(z0 + longitudinal * 4.70 / 8.10 + p, sala_end + p + 1.10)
+	var service_start: float = z0 + longitudinal * 6.40 / 8.10 + 2.0 * p
 
-	# Divisórias internas com portas alinhadas às respectivas arestas.
-	_add_wall(plan, 6.0 - inner / 2.0, house_front + t, inner, 5.0, 1, h, "partition")
-	_add_wall(plan, 6.0, 8.2 - inner / 2.0, house_right - 6.0, inner, 0, h, "partition")
-	_add_wall(plan, 8.7 - inner / 2.0, 8.2, inner, 2.4, 1, h, "partition")
+	# Bounds acabados, sem incluir a espessura das paredes.
+	_add_room(plan, "sala", x0, z0, hall_right - x0, sala_end - z0, legacy[1])
+	_add_room(plan, "cozinha", x0, sala_end + p, xl - x0, service_start - sala_end - p, legacy[2])
+	_add_room(plan, "quarto_1", xr, z0, x1 - xr, quarto_end - z0, legacy[4])
+	_add_room(plan, "banheiro", xr, quarto_end + p, x1 - xr, service_start - quarto_end - p, legacy[3])
+	_add_room(plan, "lavanderia", x0, service_start + p, width, z1 - service_start - p, legacy[5])
+	_add_room(plan, "hall", hall_left, sala_end, 1.20, service_start - sala_end, _uuids.generate())
 
-	_add_door(plan, "entrada_principal", 4.2, house_front, 0.90, 2.10, "entrance", null, null, 0)
-	_add_door(plan, "sala_cozinha", 6.0, 5.6, 0.90, 2.10, "interior", 1, 2, 1)
-	_add_door(plan, "cozinha_banheiro", 7.6, 8.2, 0.80, 2.10, "interior", 2, 3, 0)
-	_add_door(plan, "quarto_area", 8.7, 9.4, 0.90, 2.10, "interior", 4, 5, 1)
+	# Divisórias terminam na face da parede transversal, sem sobreposição.
+	_add_wall(plan, x0, sala_end, xl - x0, p, 0, h, "partition")
+	_add_wall(plan, xl, sala_end, p, service_start - sala_end, 1, h, "partition")
+	_add_wall(plan, hall_right, z0, p, service_start - z0, 1, h, "partition")
+	_add_wall(plan, xr, quarto_end, x1 - xr, p, 0, h, "partition")
+	_add_wall(plan, x0, service_start, width, p, 0, h, "partition")
 
-	_add_window(plan, "sala_frontal", 2.7, house_front, 1.2, 1.2, "front", 1, 0)
-	_add_window(plan, "cozinha_lateral", house_right - t, 5.5, 1.0, 1.2, "right", 2, 1)
-	_add_window(plan, "quarto_posterior", 3.0, house_back - t, 1.2, 1.2, "back", 4, 0)
+	_add_door(plan, "entrada_principal", clampf(lot_width * 0.35, x0 + 1.6, xl - 0.55), front + t * 0.5, 0.90, 2.10, "entrance", null, 0, 0)
+	plan.doors[-1]["uuid"] = legacy[13]
+	_add_door(plan, "sala_cozinha", x0 + (xl - x0) * 0.50, sala_end + p * 0.5, 1.60, 2.10, "passage", 0, 1, 0)
+	plan.doors[-1]["uuid"] = legacy[14]
+	_add_door(plan, "hall_quarto", hall_right + p * 0.5, (sala_end + p + quarto_end) * 0.5, 0.90, 2.10, "interior", 5, 2, 1)
+	plan.doors[-1]["uuid"] = legacy[16]
+	_add_door(plan, "hall_banheiro", hall_right + p * 0.5, (quarto_end + p + service_start) * 0.5, 0.80, 2.10, "interior", 5, 3, 1)
+	plan.doors[-1]["uuid"] = legacy[15]
+	_add_door(plan, "cozinha_lavanderia", (x0 + xl) * 0.5, service_start + p * 0.5, 0.90, 2.10, "interior", 1, 4, 0)
+	_add_door(plan, "hall_lavanderia", (hall_left + hall_right) * 0.5, service_start + p * 0.5, 0.90, 2.10, "interior", 5, 4, 0)
+	_add_door(plan, "saida_fundos", (xr + x1) * 0.5, back - t * 0.5, 0.90, 2.10, "exit", 4, null, 0)
+
+	_add_window(plan, "sala_frontal", x0 + (xl - x0) * 0.27, front + t * 0.5, 1.50, 1.20, "front", 0, 0)
+	plan.windows[-1]["uuid"] = legacy[17]
+	_add_window(plan, "quarto_frontal", (xr + x1) * 0.5, front + t * 0.5, 1.20, 1.20, "front", 2, 0)
+	plan.windows[-1]["uuid"] = legacy[19]
+	_add_window(plan, "cozinha_lateral", left + t * 0.5, (sala_end + p + service_start) * 0.5, 1.00, 1.00, "left", 1, 1)
+	plan.windows[-1]["uuid"] = legacy[18]
+	_add_window(plan, "banheiro_lateral", right - t * 0.5, (quarto_end + p + service_start) * 0.5, 0.60, 0.50, "right", 3, 1)
+	_add_window(plan, "lavanderia_fundos", x0 + width * 0.25, back - t * 0.5, 1.20, 0.80, "back", 4, 0)
+	plan.windows[-1]["sill_height"] = 1.20
 
 	plan.interactive_elements.append({
-		"uuid": _uuids.generate(), "type": "portao", "x": lot_width * 0.5, "z": 0.0,
+		"uuid": legacy[20], "type": "portao", "x": lot_width * 0.5, "z": 0.0,
 		"params": {"width": 3.0, "height": 2.0, "slides": true},
 	})
 	plan.interactive_elements.append({
-		"uuid": _uuids.generate(), "type": "switch", "x": 0.8, "z": 4.0,
+		"uuid": legacy[21], "type": "switch", "x": x0 + 0.2, "z": z0 + 0.6,
 		"params": {"room": "sala"},
 	})
 	plan.anchors.append({
-		"uuid": _uuids.generate(), "type": "loot_container", "x": 9.8, "z": 5.0,
+		"uuid": legacy[22], "type": "loot_container", "x": x0 + 0.4, "z": (sala_end + service_start) * 0.5,
 		"params": {"room": "cozinha"},
 	})
 	plan.anchors.append({
-		"uuid": _uuids.generate(), "type": "zombie_entry", "x": 6.0, "z": house_front,
+		"uuid": legacy[23], "type": "zombie_entry", "x": x0 + (xl - x0) * 0.78, "z": front,
 		"params": {"room": "sala"},
 	})
 	plan.anchors.append({
-		"uuid": _uuids.generate(), "type": "area_interior", "x": 6.0, "z": 8.5,
-		"params": {"bounds": {"x": house_left, "z": house_front, "w": house_right - house_left, "d": house_back - house_front}},
+		"uuid": legacy[24], "type": "area_interior", "x": (x0 + x1) * 0.5, "z": (z0 + z1) * 0.5,
+		"params": {"bounds": {"x": x0, "z": z0, "w": width, "d": depth}},
 	})
 
+func _add_room(plan: HousePlan, name: String, x: float, z: float, width: float, depth: float, uuid: String) -> void:
+	plan.rooms.append({"uuid": uuid, "name": name, "x": x, "z": z,
+		"width": width, "depth": depth, "floor_level": 0.0})
 func _build_sobrado_layout(plan: HousePlan, lot_width: float, lot_depth: float) -> void:
 	var h: float = plan.floor_height
 	plan.rooms = [

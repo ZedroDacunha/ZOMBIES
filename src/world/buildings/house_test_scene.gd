@@ -62,27 +62,44 @@ func _setup_environment() -> void:
 	var environment := Environment.new()
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.18, 0.34, 0.55)
-	sky_material.sky_horizon_color = Color(0.68, 0.75, 0.82)
-	sky_material.ground_bottom_color = Color(0.16, 0.19, 0.14)
-	sky_material.ground_horizon_color = Color(0.42, 0.48, 0.38)
+	sky_material.sky_top_color = Color(0.22, 0.40, 0.65)
+	sky_material.sky_horizon_color = Color(0.74, 0.80, 0.86)
+	sky_material.ground_bottom_color = Color(0.19, 0.18, 0.15)
+	sky_material.ground_horizon_color = Color(0.56, 0.55, 0.49)
 	sky.sky_material = sky_material
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.72, 0.74, 0.78)
-	environment.ambient_light_energy = 0.65
+	# Preenchimento suave mantém os interiores legíveis no Compatibility.
+	environment.ambient_light_color = Color(0.82, 0.83, 0.85)
+	environment.ambient_light_energy = 0.72
+	environment.ambient_light_sky_contribution = 0.55
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_exposure = 0.95
+	environment.tonemap_white = 4.0
+	environment.glow_enabled = false
+	environment.fog_enabled = false
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	add_child(world_environment)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(28.0), 0.0)
-	sun.light_energy = 1.15
+	sun.light_color = Color(1.0, 0.92, 0.81)
+	sun.light_energy = 1.0
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
-	sun.shadow_bias = 0.06
-	sun.shadow_normal_bias = 0.8
+	# Quatro cascatas concentram a resolução nas superfícies próximas.
+	# O atlas direcional usa os 4096 px definidos pelo padrão do projeto.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 36.0
+	sun.directional_shadow_split_1 = 0.10
+	sun.directional_shadow_split_2 = 0.27
+	sun.directional_shadow_split_3 = 0.55
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_fade_start = 0.85
+	sun.shadow_bias = 0.025
+	sun.shadow_normal_bias = 0.35
 	add_child(sun)
 
 	var terrain := MeshInstance3D.new()

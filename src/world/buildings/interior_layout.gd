@@ -27,6 +27,14 @@ var doors: Array = []
 ## Janelas: Array de Dicionários {x, y, room_index, wall}.
 var windows: Array = []
 
+## Bounds no espaço local do edifício, entre as faces acabadas.
+var room_bounds: Array[AABB] = []
+var circulation_bounds: AABB
+var finishes: Array[Dictionary] = []
+var electrical_points: Array[Dictionary] = []
+var ceiling_lights: Array[Dictionary] = []
+var furniture_anchors: Array[Dictionary] = []
+
 ## Retorna o número total de cômodos.
 func room_count() -> int:
 	return rooms.size()

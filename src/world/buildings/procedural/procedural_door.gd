@@ -12,8 +12,7 @@ var _door_collision: AnimatableBody3D
 
 func _ready() -> void:
 	target_rotation_y = closed_rotation_y + (deg_to_rad(open_angle_degrees) if is_open else 0.0)
-	if not is_open:
-		rotation.y = closed_rotation_y
+	rotation.y = target_rotation_y
 	_door_collision = get_node_or_null("DoorCollision") as AnimatableBody3D
 	if _door_collision != null:
 		# Corpos filhos de um Node3D animado não atualizam sempre o RID físico
