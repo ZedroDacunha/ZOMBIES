@@ -123,10 +123,10 @@ func _build_sobrado_layout(plan: HousePlan, lot_width: float, lot_depth: float) 
 		{"uuid": _uuids.generate(), "name": "quarto_1", "x": 0.3, "z": 8.2, "width": lot_width * 0.45, "depth": 3.0, "floor_level": h},
 		{"uuid": _uuids.generate(), "name": "sacada", "x": lot_width * 0.5, "z": lot_depth - 1.5, "width": lot_width * 0.5, "depth": 1.0, "floor_level": h},
 	]
-	_add_wall(plan, 0.2, 0.2, lot_width - 0.4, 0.2, 0, h * 2.0, "facade")
-	_add_wall(plan, 0.2, lot_depth - 0.4, lot_width - 0.4, 0.2, 0, h * 2.0, "rear")
-	_add_wall(plan, 0.2, 0.2, 0.2, lot_depth - 0.4, 1, h * 2.0, "left")
-	_add_wall(plan, lot_width - 0.4, 0.2, 0.2, lot_depth - 0.4, 1, h * 2.0, "right")
+	_add_wall(plan, 0.2, 0.2, lot_width - 0.4, plan.outer_wall_thickness, 0, h * 2.0, "facade")
+	_add_wall(plan, 0.2, lot_depth - 0.2 - plan.outer_wall_thickness, lot_width - 0.4, plan.outer_wall_thickness, 0, h * 2.0, "rear")
+	_add_wall(plan, 0.2, 0.2, plan.outer_wall_thickness, lot_depth - 0.4, 1, h * 2.0, "left")
+	_add_wall(plan, lot_width - 0.2 - plan.outer_wall_thickness, 0.2, plan.outer_wall_thickness, lot_depth - 0.4, 1, h * 2.0, "right")
 	_add_door(plan, "garagem_sala", lot_width * 0.5, 4.0, 0.90, 2.10, "interior", 0, 1, 0)
 	_add_window(plan, "sala_frontal", lot_width * 0.25, 0.2, 1.2, 1.2, "front", 1, 0)
 	plan.interactive_elements.append({
