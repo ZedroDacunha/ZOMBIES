@@ -2,6 +2,8 @@
 class_name HouseTestScene
 extends Node3D
 
+const PlayerBodyMotion = preload("res://src/player/character/player_motion_body.gd")
+
 var house_system: HouseSystem
 var player_system: PlayerSystem
 var camera_rig: CameraRig
@@ -33,6 +35,7 @@ var _event_bus: EventBus
 var _command_bus: CommandBus
 var _last_move_direction: Vector3 = Vector3.ZERO
 var _visual_yaw: float = 0.0
+var _camera_crouch_offset: float = 0.0
 var hud_system: HudSystem
 var hud_view: HudView
 
@@ -237,7 +240,7 @@ func _build_player() -> void:
 	collision.position.y = 0.89
 	player_body.add_child(collision)
 
-	player_visual = PlayerVisual.new()
+	player_visual = preload("res://src/player/character/player_model.tscn").instantiate() as PlayerVisual
 	player_visual.name = "VisualRig"
 	player_body.add_child(player_visual)
 	player_body.position = Vector3(player_start.x, 0.0, player_start.y)
@@ -445,29 +448,30 @@ func _physics_process(delta: float) -> void:
 	var forward := camera_rig.get_forward_direction()
 	var right := camera_rig.get_right_direction()
 	var move_direction := (right * input_vector.x + forward * -input_vector.y).normalized()
-	if move_direction.length_squared() > 0.0:
-		_last_move_direction = move_direction
-
 	var command := MoveCommand.new()
 	command.direction = Vector2(move_direction.x, move_direction.z)
 	command.intensity = input_vector.length()
+	command.view_yaw = camera_rig.yaw
+	command.face_view = camera_rig.is_first_person()
+	command.sprint = Input.is_physical_key_pressed(KEY_SHIFT)
+	command.walk = Input.is_physical_key_pressed(KEY_ALT)
+	command.crouch = Input.is_physical_key_pressed(KEY_CTRL)
+	command.can_stand = PlayerBodyMotion.can_stand(player_body, player_system.locomotion.standing_height) if player_system.player_state.is_crouching else true
 	_command_bus.dispatch("move", command)
+	PlayerBodyMotion.set_crouching(player_body, player_system.player_state.is_crouching, player_system.locomotion)
 
 	if not player_body.is_on_floor():
 		player_body.velocity.y -= gravity * delta
 	else:
 		player_body.velocity.y = minf(player_body.velocity.y, 0.0)
-	player_body.velocity.x = _last_move_direction.x * player_system.player_state.speed
-	player_body.velocity.z = _last_move_direction.z * player_system.player_state.speed
-	if input_vector.length_squared() == 0.0 and player_system.player_state.speed <= 0.05:
-		_last_move_direction = Vector3.ZERO
-		player_body.velocity.x = 0.0
-		player_body.velocity.z = 0.0
-	player_body.move_and_slide()
-
-	player_system.player_state.position = Vector2(player_body.position.x, player_body.position.z)
-	_update_visual_yaw(input_vector.length() > 0.0, delta)
-	player_visual.animate(delta, Vector2(player_body.velocity.x, player_body.velocity.z).length(), max_speed)
+	var motion: Vector2 = player_system.player_state.velocity
+	player_body.velocity.x = motion.x
+	player_body.velocity.z = motion.y
+	var step_motion := Vector3(motion.x, 0.0, motion.y) * delta
+	if not PlayerBodyMotion.try_step(player_body, step_motion, player_system.locomotion.max_step_height):
+		player_body.move_and_slide()
+	player_system.reconcile_motion(Vector2(player_body.position.x, player_body.position.z), delta)
+	player_visual.apply_state(player_system.player_state, delta)
 	_update_camera_follow(delta)
 	if hud_system != null and hud_view != null:
 		hud_system.update()
@@ -475,6 +479,15 @@ func _physics_process(delta: float) -> void:
 
 func _update_camera_follow(delta: float) -> void:
 	var target_height: float = camera_rig.eye_height if camera_rig.is_first_person() else camera_rig.third_person_height
+	var crouch_target: float = (
+		player_system.locomotion.standing_height - player_system.locomotion.crouching_height
+		if player_system.player_state.is_crouching else 0.0
+	)
+	_camera_crouch_offset = move_toward(_camera_crouch_offset, crouch_target, maxf(delta, 0.0) * 1.4)
+	target_height -= _camera_crouch_offset
+	if camera_rig.is_first_person():
+		var state: PlayerState = player_system.player_state
+		target_height += sin(state.stride_phase * 2.0) * player_system.locomotion.first_person_bob * state.speed_ratio
 	var target := player_body.global_position + Vector3(0.0, target_height, 0.0)
 	var weight: float = 1.0 - exp(-camera_rig.transition_speed * delta)
 	camera_pivot.global_position = camera_pivot.global_position.lerp(target, weight)

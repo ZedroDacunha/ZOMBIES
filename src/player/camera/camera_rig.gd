@@ -5,7 +5,7 @@ extends Resource
 enum Mode { FIRST_PERSON, THIRD_PERSON }
 
 @export var mode: Mode = Mode.THIRD_PERSON
-@export var eye_height: float = 1.68
+@export var eye_height: float = 1.66
 @export var third_person_distance: float = 3.6
 @export var third_person_height: float = 1.58
 @export var shoulder_offset: float = 0.42

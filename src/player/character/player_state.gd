@@ -37,6 +37,20 @@ extends Resource
 ## Velocidade de movimento atual (m/s). 0 quando parado.
 @export var speed: float = 0.0
 
+var velocity: Vector2 = Vector2.ZERO
+var body_yaw: float = 0.0
+var head_yaw: float = 0.0
+var chest_yaw: float = 0.0
+var angular_velocity: float = 0.0
+var is_pivoting: bool = false
+var speed_ratio: float = 0.0
+var move_dir_local: Vector2 = Vector2.ZERO
+var acceleration_local: Vector2 = Vector2.ZERO
+var stride_phase: float = 0.0
+var is_crouching: bool = false
+var is_exhausted: bool = false
+var stride_length: float = 1.45
+
 ## True se o jogador está vivo.
 func is_alive() -> bool:
 	return health > 0.0
@@ -89,3 +103,16 @@ func reset() -> void:
 	hunger = 0.0
 	thirst = 0.0
 	speed = 0.0
+	velocity = Vector2.ZERO
+	body_yaw = 0.0
+	head_yaw = 0.0
+	chest_yaw = 0.0
+	angular_velocity = 0.0
+	is_pivoting = false
+	speed_ratio = 0.0
+	move_dir_local = Vector2.ZERO
+	acceleration_local = Vector2.ZERO
+	stride_phase = 0.0
+	is_crouching = false
+	is_exhausted = false
+	stride_length = 1.45

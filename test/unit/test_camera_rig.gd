@@ -1,6 +1,8 @@
 ## Testes do CameraRig (1ª/3ª pessoa, transição, cálculo de posição).
 extends "res://addons/gut/test.gd"
 
+const LocomotionSettings = preload("res://src/player/character/locomotion_config.gd")
+
 var rig: CameraRig
 
 func before_each() -> void:
@@ -115,6 +117,24 @@ func test_wasd_simulation_does_not_change_camera_orientation() -> void:
 	rig.get_right_direction()
 	assert_almost_eq(rig.yaw, expected_yaw, 0.0001)
 	assert_almost_eq(rig.pitch, expected_pitch, 0.0001)
+
+func test_locomotion_styles_leave_camera_orientation_unchanged() -> void:
+	var system := PlayerSystem.new()
+	system.setup()
+	rig.yaw = 0.7
+	rig.pitch = -0.2
+	var cmd := MoveCommand.new()
+	cmd.view_yaw = rig.yaw
+	cmd.direction = Vector2.RIGHT
+	for style: LocomotionSettings.MovementStyle in [LocomotionSettings.MovementStyle.FREE, LocomotionSettings.MovementStyle.STRAFE]:
+		system.locomotion.movement_style = style
+		for i: int in 20:
+			system._on_move_command(cmd)
+		assert_almost_eq(rig.yaw, 0.7, 0.0001)
+		assert_almost_eq(rig.pitch, -0.2, 0.0001)
+	rig.toggle()
+	assert_almost_eq(rig.yaw, 0.7, 0.0001)
+	assert_almost_eq(rig.pitch, -0.2, 0.0001)
 
 func test_strafe_direction_is_perpendicular_to_view() -> void:
 	rig.yaw = 0.63

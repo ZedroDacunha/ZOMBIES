@@ -94,18 +94,19 @@ func test_dispatch_move_command_moves_player() -> void:
 	assert_true(ok)
 	assert_true(system.player_state.position.y < 0.0)
 
-func test_move_command_decelerates_when_stamina_is_empty() -> void:
+func test_sprint_falls_back_to_jog_when_stamina_is_empty() -> void:
 	system.player_state.stamina = 0.0
-	system.player_state.speed = 2.0
+	system.player_state.velocity = Vector2.RIGHT * 5.4
+	system.player_state.speed = 5.4
 	system.player_state.position = Vector2.ZERO
 	system._simulation_delta = 1.0
 	var cmd := MoveCommand.new()
 	cmd.direction = Vector2.RIGHT
 	cmd.intensity = 1.0
+	cmd.sprint = true
 	system._on_move_command(cmd)
-	assert_eq(system.player_state.speed, 0.0)
-	assert_eq(system.player_state.position, Vector2.ZERO)
-	assert_eq(system.player_state.stamina, 0.0)
+	assert_almost_eq(system.player_state.speed, system.locomotion.exhausted_speed, 0.001)
+	assert_true(system.player_state.stamina > 0.0)
 
 func test_move_command_does_not_move_dead_player() -> void:
 	system.player_state.health = 0.0
@@ -127,7 +128,7 @@ func test_stamina_regenerates_after_move_input_is_released() -> void:
 	cmd.direction = Vector2.RIGHT
 	cmd.intensity = 0.0
 	system._on_move_command(cmd)
-	assert_eq(system.player_state.stamina, 32.0)
+	assert_eq(system.player_state.stamina, 30.0)
 
 func test_apply_damage_emits_event() -> void:
 	system.apply_damage(25.0, "zombie")
@@ -228,3 +229,81 @@ func test_zero_direction_move_command_is_ignored_without_stamina_cost() -> void:
 	assert_eq(system.player_state.speed, 1.5)
 	assert_eq(system.player_state.stamina, 50.0)
 	assert_true(_find_event("moved").is_empty())
+
+func test_acceleration_braking_and_sprint_reversal_are_gradual() -> void:
+	var cmd := MoveCommand.new()
+	cmd.direction = Vector2.UP
+	cmd.sprint = true
+	system._simulation_delta = 1.0 / 60.0
+	system._on_move_command(cmd)
+	assert_true(system.player_state.speed > 0.0)
+	assert_true(system.player_state.speed < system.locomotion.sprint_speed)
+	for i: int in 90:
+		system._on_move_command(cmd)
+	var peak: float = system.player_state.speed
+	cmd.direction = Vector2.DOWN
+	system._on_move_command(cmd)
+	assert_true(system.player_state.speed < peak)
+	assert_true(system.player_state.velocity.y < 0.0)
+	for i: int in 60:
+		system._on_move_command(cmd)
+	assert_true(system.player_state.velocity.y > 0.0)
+	cmd.intensity = 0.0
+	system._on_move_command(cmd)
+	assert_true(system.player_state.speed > 0.0)
+
+func test_stride_uses_distance_and_stops_at_rest() -> void:
+	var cmd := MoveCommand.new()
+	cmd.direction = Vector2.UP
+	system._on_move_command(cmd)
+	var phase: float = system.player_state.stride_phase
+	var distance: float = system.player_state.position.length()
+	assert_almost_eq(phase, distance * TAU / system.locomotion.stride_length, 0.0001)
+	cmd.intensity = 0.0
+	for i: int in 60:
+		system._on_move_command(cmd)
+	phase = system.player_state.stride_phase
+	system._on_move_command(cmd)
+	assert_almost_eq(system.player_state.stride_phase, phase, 0.0001)
+
+func test_head_turn_precedes_pelvis_and_large_turn_rotates_body() -> void:
+	var cmd := MoveCommand.new()
+	cmd.intensity = 0.0
+	cmd.view_yaw = 0.35
+	for i: int in 20:
+		system._on_move_command(cmd)
+	assert_almost_eq(system.player_state.body_yaw, 0.0, 0.001)
+	assert_true(system.player_state.head_yaw > 0.0)
+	assert_true(system.player_state.chest_yaw > 0.0)
+	cmd.view_yaw = 1.6
+	for i: int in 30:
+		system._on_move_command(cmd)
+	assert_true(system.player_state.body_yaw > 0.3)
+	assert_true(absf(system.player_state.head_yaw) <= system.locomotion.head_limit + 0.001)
+
+func test_sprint_drains_and_release_recovers_within_bounds() -> void:
+	var cmd := MoveCommand.new()
+	cmd.direction = Vector2.UP
+	cmd.sprint = true
+	system._on_move_command(cmd)
+	var drained: float = system.player_state.stamina
+	assert_true(drained < system.player_state.max_stamina)
+	cmd.sprint = false
+	cmd.intensity = 0.0
+	for i: int in 120:
+		system._on_move_command(cmd)
+	assert_true(system.player_state.stamina > drained)
+	assert_true(system.player_state.stamina <= system.player_state.max_stamina)
+
+func test_crouch_requires_clearance_to_stand() -> void:
+	var cmd := MoveCommand.new()
+	cmd.crouch = true
+	system._on_move_command(cmd)
+	assert_true(system.player_state.is_crouching)
+	cmd.crouch = false
+	cmd.can_stand = false
+	system._on_move_command(cmd)
+	assert_true(system.player_state.is_crouching)
+	cmd.can_stand = true
+	system._on_move_command(cmd)
+	assert_false(system.player_state.is_crouching)

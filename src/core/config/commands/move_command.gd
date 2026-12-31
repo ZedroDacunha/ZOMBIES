@@ -11,3 +11,11 @@ extends Resource
 
 ## Intensidade do movimento (0.0 = parado, 1.0 = máximo).
 @export var intensity: float = 1.0
+
+## Intenções adicionais. A orientação da visão é somente leitura.
+@export var sprint: bool = false
+@export var walk: bool = false
+@export var crouch: bool = false
+@export var can_stand: bool = true
+@export var view_yaw: float = 0.0
+@export var face_view: bool = false
