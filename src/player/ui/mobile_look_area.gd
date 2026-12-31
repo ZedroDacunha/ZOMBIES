@@ -1,3 +1,4 @@
+class_name MobileLookArea
 extends Control
 ## Área transparente para girar a câmera com arrasto do polegar.
 
