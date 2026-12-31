@@ -59,8 +59,8 @@ func build(
 	# O frontão fecha somente o vão entre as faces externas das paredes; o beiral continua independente.
 	var wall_left_x: float = 0.2
 	var wall_right_x: float = plan.lot_width - 0.2
-	_build_gable(root, wall_left_x, wall_right_x, eave_y, center_x, ridge_y, house_front, true, wall_material)
-	_build_gable(root, wall_left_x, wall_right_x, eave_y, center_x, ridge_y, house_back, false, wall_material)
+	_build_gable(root, wall_left_x, wall_right_x, eave_y, center_x, ridge_y, house_front, true, plan.outer_wall_thickness, wall_material)
+	_build_gable(root, wall_left_x, wall_right_x, eave_y, center_x, ridge_y, house_back, false, plan.outer_wall_thickness, wall_material)
 	_build_tile_slope(root, "RoofTilesLeft", tile_material, left_eave_x, eave_y, center_x, ridge_y, roof_front, roof_depth, pitch_angle, true, plan.seed)
 	_build_tile_slope(root, "RoofTilesRight", tile_material, right_eave_x, eave_y, center_x, ridge_y, roof_front, roof_depth, pitch_angle, false, plan.seed + 1)
 	_build_ridge_cap(root, tile_material, center_x, ridge_y + 0.10, center_z, roof_depth)
@@ -69,7 +69,9 @@ func build(
 func _build_sealed_ceiling(root: Node3D, plan: HousePlan, front_z: float, back_z: float, material: StandardMaterial3D) -> void:
 	var width: float = plan.lot_width - 0.4
 	var depth: float = back_z - front_z
-	var center := Vector3(plan.lot_width * 0.5, plan.floor_height + 0.03, (front_z + back_z) * 0.5)
+	# A face inferior da laje coincide com o topo das paredes; nenhum elemento
+	# da cobertura pode descer para dentro do pé-direito útil.
+	var center := Vector3(plan.lot_width * 0.5, plan.floor_height + 0.09, (front_z + back_z) * 0.5)
 	var size := Vector3(width, 0.18, depth)
 	var ceiling := MeshInstance3D.new()
 	ceiling.name = "SealedCeiling"
@@ -78,6 +80,8 @@ func _build_sealed_ceiling(root: Node3D, plan: HousePlan, front_z: float, back_z
 	ceiling.mesh = mesh
 	ceiling.position = center
 	ceiling.material_override = material
+	ceiling.set_meta("ceiling_bottom_y", plan.floor_height)
+	ceiling.set_meta("ceiling_top_y", plan.floor_height + 0.18)
 	root.add_child(ceiling)
 
 	var body := StaticBody3D.new()
@@ -111,38 +115,78 @@ func _build_sloped_underlay(root: Node3D, node_name: String, position: Vector3, 
 	mesh_instance.material_override = material
 	root.add_child(mesh_instance)
 
-func _build_gable(root: Node3D, left_x: float, right_x: float, eave_y: float, ridge_x: float, ridge_y: float, z: float, front_face: bool, material: StandardMaterial3D) -> void:
+func _build_gable(
+	root: Node3D,
+	left_x: float,
+	right_x: float,
+	eave_y: float,
+	ridge_x: float,
+	ridge_y: float,
+	z: float,
+	front_face: bool,
+	wall_thickness: float,
+	material: StandardMaterial3D
+) -> void:
+	# O oitão é um prisma fechado com a mesma espessura da alvenaria,
+	# não um triângulo plano com backface culling desativado.
+	var inner_z: float = z + wall_thickness if front_face else z - wall_thickness
+	var volume_center := Vector3(
+		(left_x + right_x) * 0.5,
+		(eave_y * 2.0 + ridge_y) / 3.0,
+		(z + inner_z) * 0.5
+	)
+	var left_outer := Vector3(left_x, eave_y, z)
+	var ridge_outer := Vector3(ridge_x, ridge_y, z)
+	var right_outer := Vector3(right_x, eave_y, z)
+	var left_inner := Vector3(left_x, eave_y, inner_z)
+	var ridge_inner := Vector3(ridge_x, ridge_y, inner_z)
+	var right_inner := Vector3(right_x, eave_y, inner_z)
+
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if front_face:
-		surface.set_uv(Vector2(0.0, 0.0))
-		surface.add_vertex(Vector3(left_x, eave_y, z))
-		surface.set_uv(Vector2(0.5, 1.0))
-		surface.add_vertex(Vector3(ridge_x, ridge_y, z))
-		surface.set_uv(Vector2(1.0, 0.0))
-		surface.add_vertex(Vector3(right_x, eave_y, z))
-	else:
-		surface.set_uv(Vector2(1.0, 0.0))
-		surface.add_vertex(Vector3(right_x, eave_y, z))
-		surface.set_uv(Vector2(0.5, 1.0))
-		surface.add_vertex(Vector3(ridge_x, ridge_y, z))
-		surface.set_uv(Vector2(0.0, 0.0))
-		surface.add_vertex(Vector3(left_x, eave_y, z))
-	surface.generate_normals()
+	_append_gable_face(surface, [left_outer, ridge_outer, right_outer], volume_center)
+	_append_gable_face(surface, [right_inner, ridge_inner, left_inner], volume_center)
+	_append_gable_face(surface, [left_outer, left_inner, ridge_inner, ridge_outer], volume_center)
+	_append_gable_face(surface, [right_outer, ridge_outer, ridge_inner, right_inner], volume_center)
+	_append_gable_face(surface, [left_outer, right_outer, right_inner, left_inner], volume_center)
 	var mesh: ArrayMesh = surface.commit()
+	if mesh == null:
+		return
 	mesh.surface_set_material(0, material)
+
 	var instance := MeshInstance3D.new()
 	instance.name = "GableFront" if front_face else "GableRear"
 	instance.mesh = mesh
-	instance.material_override = material.duplicate() as StandardMaterial3D
-	(instance.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	instance.material_override = material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	instance.set_meta("gable_left_x", left_x)
 	instance.set_meta("gable_right_x", right_x)
 	instance.set_meta("gable_eave_y", eave_y)
 	instance.set_meta("gable_ridge_y", ridge_y)
 	instance.set_meta("gable_plane_z", z)
+	instance.set_meta("gable_inner_plane_z", inner_z)
+	instance.set_meta("gable_depth", wall_thickness)
 	root.add_child(instance)
+
+
+func _append_gable_face(surface: SurfaceTool, face_points: Array[Vector3], volume_center: Vector3) -> void:
+	if face_points.size() < 3:
+		return
+	var points: Array[Vector3] = face_points.duplicate()
+	var face_center := Vector3.ZERO
+	for point: Vector3 in points:
+		face_center += point
+	face_center /= float(points.size())
+	var normal: Vector3 = (points[1] - points[0]).cross(points[2] - points[0]).normalized()
+	if normal.dot(face_center - volume_center) < 0.0:
+		points.reverse()
+		normal = -normal
+	for triangle_index: int in range(1, points.size() - 1):
+		for point_index: int in [0, triangle_index, triangle_index + 1]:
+			var point: Vector3 = points[point_index]
+			surface.set_normal(normal)
+			surface.set_uv(Vector2(point.x, point.y))
+			surface.add_vertex(point)
 
 func _build_tile_slope(
 	root: Node3D,
