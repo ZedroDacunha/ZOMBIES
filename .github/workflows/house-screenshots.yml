@@ -1,0 +1,62 @@
+name: House screenshots
+
+on:
+  push:
+    paths:
+      - "src/world/**"
+      - "scenes/house_test.tscn"
+      - "tools/capture_house.gd"
+      - ".github/workflows/house-screenshots.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+
+      - name: Download Godot
+        run: |
+          URL="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          curl -fsSL "$URL" -o godot.zip
+          unzip -q godot.zip -d godot_bin
+          chmod +x godot_bin/*
+
+      - name: Import project
+        run: ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --headless --import --path .
+
+      - name: Capture house
+        run: |
+          set -euo pipefail
+          LOG="$(mktemp)"
+          xvfb-run -a -s "-screen 0 1280x720x24" \
+            ./godot_bin/Godot_v4.7.2-stable_linux.x86_64 --path . \
+            --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 \
+            -s res://tools/capture_house.gd -- --out=captures 2>&1 | tee "$LOG"
+          if grep -Eiq 'SCRIPT ERROR|Parse Error' "$LOG"; then
+            echo "Erro de script durante a captura."
+            exit 1
+          fi
+
+      - name: Upload captures
+        uses: actions/upload-artifact@v4
+        with:
+          name: house-captures
+          path: captures/
+
+      # TEMPORÁRIO: permite inspecionar as imagens pelo log do job.
+      - name: Print captures
+        run: |
+          for f in captures/*.jpg; do
+            echo "IMGBEGIN $(basename "$f")"
+            base64 -w 4000 "$f"
+            echo "IMGEND"
+          done
