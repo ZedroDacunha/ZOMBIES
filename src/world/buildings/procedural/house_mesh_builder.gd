@@ -527,7 +527,8 @@ func _build_door_panels(
 	var kickplate_width: float = minf(leaf_u_max - leaf_u_min - 0.16, 0.68)
 	var kickplate_center: float = (leaf_u_min + leaf_u_max) * 0.5
 	for face_index: int in 2:
-		var face_n: float = leaf_depth * 0.5 + 0.010 if face_index == 0 else -leaf_depth * 0.5 - 0.010
+		var face_sign: float = 1.0 if face_index == 0 else -1.0
+		var face_n: float = face_sign * (leaf_depth * 0.5 + 0.010)
 		HouseWallGeometry.place_local_box_from_bounds(
 			pivot, "DoorKickPlate_%d" % face_index, wall, hinge_u, floor_y, 0.0,
 			kickplate_center - kickplate_width * 0.5, kickplate_center + kickplate_width * 0.5,
@@ -541,14 +542,15 @@ func _build_door_panels(
 				wall, hinge_u, floor_y, 0.0,
 				rivet_u - 0.006, rivet_u + 0.006,
 				leaf_y_min + 0.082, leaf_y_min + 0.094,
-				face_n + 0.004, face_n + 0.008, metal_material
+				face_n + face_sign * 0.004, face_n + face_sign * 0.008, metal_material
 			)
 
 	# Olho mágico com aro e lente escura nas duas faces.
 	var viewer_u: float = (leaf_u_min + leaf_u_max) * 0.5
 	var viewer_y: float = minf(leaf_y_max - 0.22, floor_y + 1.52)
 	for face_index: int in 2:
-		var face_n: float = leaf_depth * 0.5 + 0.010 if face_index == 0 else -leaf_depth * 0.5 - 0.010
+		var face_sign: float = 1.0 if face_index == 0 else -1.0
+		var face_n: float = face_sign * (leaf_depth * 0.5 + 0.010)
 		HouseWallGeometry.place_local_box_from_bounds(
 			pivot, "DoorViewerBezel_%d" % face_index, wall, hinge_u, floor_y, 0.0,
 			viewer_u - 0.025, viewer_u + 0.025,
@@ -559,7 +561,7 @@ func _build_door_panels(
 			pivot, "DoorViewerLens_%d" % face_index, wall, hinge_u, floor_y, 0.0,
 			viewer_u - 0.012, viewer_u + 0.012,
 			viewer_y - 0.012, viewer_y + 0.012,
-			face_n + 0.005, face_n + 0.008, glass_material
+			face_n + face_sign * 0.005, face_n + face_sign * 0.008, glass_material
 		)
 
 func _add_door_panel_moulding(
