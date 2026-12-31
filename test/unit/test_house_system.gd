@@ -12,6 +12,12 @@ var generator: InteriorGenerator
 var plan_builder: HousePlanBuilder
 var mesh_builder: HouseMeshBuilder
 
+func test_wall_geometry_uses_fixed_masonry_thickness() -> void:
+	var plan: HousePlan = plan_builder.build_casa_terrea(42, "wall-thickness", 12.0, 14.0)
+	for wall: Dictionary in plan.interior_walls:
+		var expected: float = 0.15 if str(wall.get("type")) == "partition" else 0.20
+		assert_almost_eq(HouseWallGeometry.wall_thickness(wall), expected, 0.002)
+
 func before_each() -> void:
 	chunk_persistence = ChunkPersistence.new()
 	chunk_persistence.save_dir = "user://test_house_system"

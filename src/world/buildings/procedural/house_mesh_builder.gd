@@ -72,6 +72,7 @@ func build(plan: HousePlan) -> Node3D:
 	_build_interior_walls(root, plan)
 	_build_interior_baseboards(root, plan)
 	HouseRoofBuilder.new().build(root, plan, roof_material, concrete_material, ceiling_material, wood_material, wall_material)
+	_finish_ceiling(root, plan)
 	HouseExteriorDetailBuilder.new().build(root, plan, concrete_material, wood_material, metal_material, HouseSurfaceFactory.create_surface(plan.seed + 89, HouseSurfaceFactory.SurfaceKind.SOIL))
 	_build_doors(root, plan)
 	_build_windows(root, plan)
@@ -81,6 +82,7 @@ func build(plan: HousePlan) -> Node3D:
 
 func _build_floors(root: Node3D, plan: HousePlan) -> void:
 	if plan.typology != HousePlan.Typology.CASA_TERREA:
+		_build_perimeter_plinth(root, plan)
 		for room: Dictionary in plan.rooms:
 			var width: float = float(room.get("width", 1.0))
 			var depth: float = float(room.get("depth", 1.0))
@@ -96,8 +98,8 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 			front_z = float(wall.get("z", front_z))
 		elif wall_type == "rear":
 			back_z = float(wall.get("z", back_z)) + float(wall.get("depth", 0.2))
-	var foundation_width: float = plan.lot_width - 0.4
-	var foundation_depth: float = back_z - front_z
+	var foundation_width: float = plan.lot_width - 0.8
+	var foundation_depth: float = back_z - front_z - 0.4
 	var foundation_center_x: float = plan.lot_width * 0.5
 	var foundation_center_z: float = (front_z + back_z) * 0.5
 	_add_floor_box_with_separate_collision(
@@ -109,14 +111,21 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 		Vector3(foundation_center_x, 0.02, foundation_center_z),
 		concrete_material
 	)
+	_build_perimeter_plinth(root, plan)
+	# A camada cerâmica contínua cobre os intervalos entre cômodos.
+	_add_floor_box(root, "InteriorCeramicUnderlay",
+		Vector3(foundation_width, 0.003, foundation_depth),
+		Vector3(foundation_center_x, 0.1355, foundation_center_z), floor_material, false)
 
 	for room: Dictionary in plan.rooms:
 		var width: float = float(room.get("width", 1.0))
 		var depth: float = float(room.get("depth", 1.0))
 		var level: float = float(room.get("floor_level", 0.0))
 		var room_name: String = str(room.get("name", "room"))
-		var floor_size := Vector3(width, 0.012, depth)
-		var floor_position := Vector3(float(room.get("x", 0.0)) + width * 0.5, level + 0.134, float(room.get("z", 0.0)) + depth * 0.5)
+		var floor_size := Vector3(width, 0.003, depth)
+		var floor_position := Vector3(float(room.get("x", 0.0)) + width * 0.5, level + 0.1385, float(room.get("z", 0.0)) + depth * 0.5)
+		if room_name == "varanda":
+			floor_position.y = 0.137
 		_add_floor_box(root, room_name, floor_size, floor_position, floor_material, false)
 		if room_name == "varanda":
 			_add_floor_box_with_separate_collision(
@@ -129,6 +138,82 @@ func _build_floors(root: Node3D, plan: HousePlan) -> void:
 				concrete_material
 			)
 
+func _build_perimeter_plinth(root: Node3D, plan: HousePlan) -> void:
+	for wall: Dictionary in plan.interior_walls:
+		if str(wall.get("type", "")) not in ["facade", "rear", "left", "right"]:
+			continue
+		var span: Vector2 = HouseWallGeometry.wall_span(wall, plan.interior_walls)
+		var axis: int = HouseWallGeometry.wall_axis(wall)
+		var openings: Array[Vector2] = []
+		for door: Dictionary in plan.doors:
+			if int(door.get("axis", -1)) != axis:
+				continue
+			var coordinate: float = float(door.get("z", 0.0)) if axis == 0 else float(door.get("x", 0.0))
+			if absf(coordinate - HouseWallGeometry.wall_plane(wall)) > 0.125:
+				continue
+			var center: float = float(door.get("x", 0.0)) if axis == 0 else float(door.get("z", 0.0))
+			var half: float = float(door.get("width", 0.9)) * 0.5
+			openings.append(Vector2(center - half, center + half))
+			# Apoio da soleira dentro do vão, ligado ao núcleo da fundação.
+			var threshold_support := HouseWallGeometry.place_box_from_bounds(
+				root, "ThresholdSupport_%s" % str(door.get("uuid", "")), wall,
+				center - half, center + half, -0.10, _door_floor_offset(plan) - 0.022,
+				-0.10, 0.10, concrete_material, true, true)
+			threshold_support.set_meta("threshold_support", true)
+		openings.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var cursor: float = span.x
+		for opening: Vector2 in openings:
+			var stop: float = clampf(opening.x, span.x, span.y)
+			_add_plinth_segment(root, wall, cursor, stop)
+			cursor = maxf(cursor, clampf(opening.y, span.x, span.y))
+		_add_plinth_segment(root, wall, cursor, span.y)
+
+func _add_plinth_segment(root: Node3D, wall: Dictionary, start: float, finish: float) -> void:
+	if finish - start <= 0.001:
+		return
+	var segment := HouseWallGeometry.place_box_from_bounds(root, "PerimeterPlinth_%03d" % root.get_child_count(),
+		wall, start, finish, -0.10, 0.0, -0.10, 0.10, concrete_material, true, true)
+	segment.set_meta("perimeter_plinth", true)
+
+func _metric_box_mesh(size: Vector3, center: Vector3) -> ArrayMesh:
+	var half: Vector3 = size * 0.5
+	var reference: Dictionary = {"axis": 0, "z": 0.0, "depth": 0.0, "type": "rear"}
+	return HouseWallGeometry._create_metric_box_mesh(reference,
+		center.x - half.x, center.x + half.x, center.y - half.y, center.y + half.y,
+		center.z - half.z, center.z + half.z, center)
+
+func _finish_ceiling(root: Node3D, plan: HousePlan) -> void:
+	var ceiling := root.get_node_or_null("SealedCeiling") as MeshInstance3D
+	if ceiling == null:
+		return
+	var bounds: AABB
+	var initialized: bool = false
+	for wall: Dictionary in plan.interior_walls:
+		if str(wall.get("type", "")) not in ["facade", "rear", "left", "right"]:
+			continue
+		var wall_bounds := AABB(Vector3(float(wall.get("x", 0.0)), 0.0, float(wall.get("z", 0.0))),
+			Vector3(float(wall.get("width", 0.2)), 0.0, float(wall.get("depth", 0.2))))
+		bounds = bounds.merge(wall_bounds) if initialized else wall_bounds
+		initialized = true
+	if not initialized:
+		return
+	var size := Vector3(bounds.size.x, 0.18, bounds.size.z)
+	var wall_height: float = plan.floor_height
+	for wall: Dictionary in plan.interior_walls:
+		wall_height = maxf(wall_height, float(wall.get("height", wall_height)))
+	var center := Vector3(bounds.get_center().x, wall_height + size.y * 0.5, bounds.get_center().z)
+	ceiling.mesh = _metric_box_mesh(size, center)
+	ceiling.position = center
+	ceiling.set_meta("ceiling_bottom_y", wall_height)
+	ceiling.set_meta("ceiling_top_y", wall_height + size.y)
+	ceiling.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	var collision := root.get_node_or_null("RoofCollision") as StaticBody3D
+	if collision != null:
+		collision.position = center
+		var shape_node := collision.get_child(0) as CollisionShape3D
+		if shape_node != null and shape_node.shape is BoxShape3D:
+			(shape_node.shape as BoxShape3D).size = size
+
 func _add_floor_box_with_separate_collision(
 	root: Node3D,
 	node_name: String,
@@ -140,9 +225,7 @@ func _add_floor_box_with_separate_collision(
 ) -> void:
 	var floor := MeshInstance3D.new()
 	floor.name = "Floor_%s" % node_name
-	var box := BoxMesh.new()
-	box.size = visual_size
-	floor.mesh = box
+	floor.mesh = _metric_box_mesh(visual_size, visual_position)
 	floor.position = visual_position
 	floor.material_override = material
 	root.add_child(floor)
@@ -160,9 +243,7 @@ func _add_floor_box_with_separate_collision(
 func _add_floor_box(root: Node3D, node_name: String, size: Vector3, position: Vector3, material: Material, with_collision: bool) -> void:
 	var floor := MeshInstance3D.new()
 	floor.name = "Floor_%s" % node_name
-	var box := BoxMesh.new()
-	box.size = size
-	floor.mesh = box
+	floor.mesh = _metric_box_mesh(size, position)
 	floor.position = position
 	floor.material_override = material
 	root.add_child(floor)
@@ -219,8 +300,9 @@ func _wall_face_materials(wall: Dictionary) -> Array:
 func _build_wall_with_openings(root: Node3D, wall: Dictionary, plan: HousePlan) -> void:
 	var axis: int = int(wall.get("axis", 0))
 	var horizontal: bool = axis == 0
-	var start: float = float(wall.get("x", 0.0)) if horizontal else float(wall.get("z", 0.0))
-	var length: float = float(wall.get("width", 1.0)) if horizontal else float(wall.get("depth", 1.0))
+	var span: Vector2 = HouseWallGeometry.wall_span(wall, plan.interior_walls)
+	var start: float = span.x
+	var length: float = span.y - span.x
 	var wall_position: float = float(wall.get("z", 0.0)) if horizontal else float(wall.get("x", 0.0))
 	var height: float = float(wall.get("height", plan.floor_height))
 	var wall_finish: float = start + length
@@ -324,15 +406,17 @@ func _build_interior_baseboards(root: Node3D, plan: HousePlan) -> void:
 			continue
 		var axis: int = HouseWallGeometry.wall_axis(wall)
 		var wall_t: float = HouseWallGeometry.wall_thickness(wall)
-		var wall_start: float = HouseWallGeometry.u_start(wall)
-		var wall_finish: float = wall_start + HouseWallGeometry.u_length(wall)
+		var span: Vector2 = HouseWallGeometry.wall_span(wall, plan.interior_walls)
+		var wall_start: float = span.x
+		var wall_finish: float = span.y
 		var wall_coordinate: float = float(wall.get("z", 0.0)) if axis == 0 else float(wall.get("x", 0.0))
+		var floor_y: float = _door_floor_offset(plan)
 		var face_bounds: Array[Vector2] = []
 		if wall_type == "partition":
-			face_bounds.append(Vector2(-wall_t * 0.5 - 0.015, -wall_t * 0.5 + 0.002))
-			face_bounds.append(Vector2(wall_t * 0.5 - 0.002, wall_t * 0.5 + 0.015))
+			face_bounds.append(Vector2(-wall_t * 0.5 - 0.0155, -wall_t * 0.5 - 0.0005))
+			face_bounds.append(Vector2(wall_t * 0.5 + 0.0005, wall_t * 0.5 + 0.0155))
 		else:
-			face_bounds.append(Vector2(-wall_t * 0.5 - 0.015, -wall_t * 0.5 + 0.002))
+			face_bounds.append(Vector2(-wall_t * 0.5 - 0.0155, -wall_t * 0.5 - 0.0005))
 
 		var door_openings: Array[Dictionary] = []
 		for door: Dictionary in plan.doors:
@@ -343,10 +427,9 @@ func _build_interior_baseboards(root: Node3D, plan: HousePlan) -> void:
 				continue
 			var center_u: float = float(door.get("x", 0.0)) if axis == 0 else float(door.get("z", 0.0))
 			var half_width: float = float(door.get("width", 0.9)) * 0.5
-			# O rodapé termina no limite externo do alisar de 60 mm.
 			door_openings.append({
-				"start": center_u - half_width - 0.06,
-				"end": center_u + half_width + 0.06
+				"start": center_u - half_width,
+				"end": center_u + half_width
 			})
 		door_openings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["start"]) < float(b["start"]))
 
@@ -361,16 +444,16 @@ func _build_interior_baseboards(root: Node3D, plan: HousePlan) -> void:
 				if opening_start > cursor + 0.001:
 					HouseWallGeometry.place_box_from_bounds(
 						root, "InteriorBaseboard_%03d" % baseboard_index, wall,
-						cursor, opening_start, 0.0, 0.09,
-						n_bounds.x, n_bounds.y, baseboard_material
+						cursor, opening_start, floor_y, floor_y + 0.09,
+						n_bounds.x, n_bounds.y, baseboard_material, false, true
 					)
 					baseboard_index += 1
 				cursor = maxf(cursor, opening_end)
 			if cursor < wall_finish - 0.001:
 				HouseWallGeometry.place_box_from_bounds(
 					root, "InteriorBaseboard_%03d" % baseboard_index, wall,
-					cursor, wall_finish, 0.0, 0.09,
-					n_bounds.x, n_bounds.y, baseboard_material
+					cursor, wall_finish, floor_y, floor_y + 0.09,
+					n_bounds.x, n_bounds.y, baseboard_material, false, true
 				)
 				baseboard_index += 1
 

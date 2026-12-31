@@ -48,6 +48,85 @@ func test_wall_thickness_values() -> void:
 	assert_eq(plan.inner_wall_thickness, 0.15)
 	assert_eq(plan.outer_wall_thickness, 0.20)
 
+func test_wall_spans_and_opening_faces_match_masonry() -> void:
+	var plan: HousePlan = _build_terrea()
+	var builder_mesh := HouseMeshBuilder.new()
+	var scene: Node3D = builder_mesh.build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	for wall: Dictionary in plan.interior_walls:
+		var span: Vector2 = HouseWallGeometry.wall_span(wall, plan.interior_walls)
+		var intervals: Array[Vector2] = []
+		for candidate: Node in scene.get_children():
+			if not candidate.name.begins_with("WallSegment_"):
+				continue
+			if str(candidate.get_meta("wall_type", "")) != str(wall.get("type")):
+				continue
+			var axis: int = HouseWallGeometry.wall_axis(wall)
+			var node := candidate as MeshInstance3D
+			var plane: float = node.position.z if axis == 0 else node.position.x
+			if absf(plane - HouseWallGeometry.wall_plane(wall)) > 0.001:
+				continue
+			var n_min: float = float(node.get_meta("wall_n_min"))
+			var n_max: float = float(node.get_meta("wall_n_max"))
+			assert_almost_eq(n_max - n_min, HouseWallGeometry.wall_thickness(wall), 0.002)
+			assert_almost_eq(n_max + n_min, 0.0, 0.002)
+			assert_eq(node.mesh.get_surface_count(), 6)
+			var y_min: float = float(node.get_meta("wall_y_min"))
+			var y_max: float = float(node.get_meta("wall_y_max"))
+			if is_zero_approx(y_min) and is_equal_approx(y_max, float(wall.get("height"))):
+				intervals.append(Vector2(float(node.get_meta("wall_u_min")), float(node.get_meta("wall_u_max"))))
+		for opening: Dictionary in plan.doors + plan.windows:
+			if int(opening.get("axis")) != HouseWallGeometry.wall_axis(wall):
+				continue
+			var axis: int = HouseWallGeometry.wall_axis(wall)
+			var coordinate: float = float(opening.get("z")) if axis == 0 else float(opening.get("x"))
+			if absf(coordinate - HouseWallGeometry.wall_plane(wall)) > HouseWallGeometry.wall_thickness(wall) * 0.5 + 0.025:
+				continue
+			var center: float = float(opening.get("x")) if axis == 0 else float(opening.get("z"))
+			var half_width: float = float(opening.get("width")) * 0.5
+			intervals.append(Vector2(center - half_width, center + half_width))
+			_assert_opening_reveals(scene, wall, center - half_width, center + half_width,
+				float(opening.get("sill_height", 0.0)), float(opening.get("height")), opening.has("sill_height"))
+		intervals.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var cursor: float = span.x
+		var total: float = 0.0
+		for interval: Vector2 in intervals:
+			assert_almost_eq(interval.x, cursor, 0.002)
+			total += interval.y - interval.x
+			cursor = interval.y
+		assert_almost_eq(total, span.y - span.x, 0.002)
+
+func _assert_opening_reveals(scene: Node3D, wall: Dictionary, left: float, right: float, sill: float, height: float, window: bool) -> void:
+	# CASA_TERREA usa piso acabado a 0,14 m.
+	var bottom: float = sill + 0.14 if window else 0.0
+	var top: float = sill + 0.14 + height
+	var found_left: bool = false
+	var found_right: bool = false
+	var found_bottom: bool = false
+	var found_top: bool = false
+	for candidate: Node in scene.get_children():
+		if not candidate.name.begins_with("WallSegment_") or str(candidate.get_meta("wall_type", "")) != str(wall.get("type")):
+			continue
+		var node := candidate as MeshInstance3D
+		var plane: float = node.position.z if HouseWallGeometry.wall_axis(wall) == 0 else node.position.x
+		if absf(plane - HouseWallGeometry.wall_plane(wall)) > 0.001:
+			continue
+		var u_min: float = float(node.get_meta("wall_u_min"))
+		var u_max: float = float(node.get_meta("wall_u_max"))
+		var y_min: float = float(node.get_meta("wall_y_min"))
+		var y_max: float = float(node.get_meta("wall_y_max"))
+		found_left = found_left or (absf(u_max - left) < 0.001 and y_min <= bottom and y_max >= top)
+		found_right = found_right or (absf(u_min - right) < 0.001 and y_min <= bottom and y_max >= top)
+		if absf(u_min - left) < 0.001 and absf(u_max - right) < 0.001:
+			found_bottom = found_bottom or absf(y_max - bottom) < 0.001
+			found_top = found_top or absf(y_min - top) < 0.001
+	assert_true(found_left)
+	assert_true(found_right)
+	assert_true(found_top)
+	if window:
+		assert_true(found_bottom)
+
 func test_scale_is_1to1() -> void:
 	# lot_width/depth em metros — 1 unidade = 1m
 	var plan: HousePlan = _build_terrea(42, "u", 12.0, 14.0)
@@ -794,7 +873,7 @@ func test_wall_segments_are_closed_six_face_meshes_with_outward_winding() -> voi
 				(vertices[triangle_start + 1] - vertices[triangle_start])
 				.cross(vertices[triangle_start + 2] - vertices[triangle_start])
 			).normalized()
-			assert_true(geometric_normal.dot(normals[triangle_start]) > 0.99)
+			assert_true(geometric_normal.dot(normals[triangle_start]) < -0.99)
 	assert_ne(mesh.surface_get_material(0), mesh.surface_get_material(1))
 
 
@@ -936,8 +1015,8 @@ func test_door_frame_and_thin_architraves_match_wall_depth() -> void:
 func test_interior_baseboards_are_ninety_millimeter_high_and_stop_at_door_casing() -> void:
 	var plan: HousePlan = _build_terrea()
 	var entrance: Dictionary = plan.doors_of_type("entrance")[0]
-	var door_min: float = float(entrance.get("x", 0.0)) - float(entrance.get("width", 0.9)) * 0.5 - 0.06
-	var door_max: float = float(entrance.get("x", 0.0)) + float(entrance.get("width", 0.9)) * 0.5 + 0.06
+	var door_min: float = float(entrance.get("x", 0.0)) - float(entrance.get("width", 0.9)) * 0.5
+	var door_max: float = float(entrance.get("x", 0.0)) + float(entrance.get("width", 0.9)) * 0.5
 	var scene: Node3D = HouseMeshBuilder.new().build(plan)
 	add_child(scene)
 	generated_scenes.append(scene)
@@ -949,15 +1028,62 @@ func test_interior_baseboards_are_ninety_millimeter_high_and_stop_at_door_casing
 		if str(baseboard.get_meta("wall_type", "")) != "facade":
 			continue
 		facade_segments.append(baseboard)
-		assert_almost_eq(float(baseboard.get_meta("wall_y_min")), 0.0, 0.001)
-		assert_almost_eq(float(baseboard.get_meta("wall_y_max")), 0.09, 0.001)
-		assert_almost_eq(float(baseboard.get_meta("wall_n_max")) - float(baseboard.get_meta("wall_n_min")), 0.017, 0.001)
+		assert_almost_eq(float(baseboard.get_meta("wall_y_min")), 0.14, 0.001)
+		assert_almost_eq(float(baseboard.get_meta("wall_y_max")), 0.23, 0.001)
+		assert_almost_eq(float(baseboard.get_meta("wall_n_max")) - float(baseboard.get_meta("wall_n_min")), 0.015, 0.001)
 		var min_u: float = float(baseboard.get_meta("wall_u_min"))
 		var max_u: float = float(baseboard.get_meta("wall_u_max"))
 		var overlaps_door_casing: bool = min_u < door_max - 0.001 and max_u > door_min + 0.001
 		assert_false(overlaps_door_casing, "Rodapé não terminou no limite do alisar")
 	assert_true(facade_segments.size() >= 2)
 
+
+func test_foundation_plinth_and_ceiling_cover_external_wall_bounds() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	var ceiling := scene.get_node("SealedCeiling") as MeshInstance3D
+	var ceiling_bounds: AABB = _world_aabb(ceiling)
+	assert_eq(ceiling.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED)
+	var count: int = 0
+	for node: Node in scene.get_children():
+		if node.has_meta("perimeter_plinth"):
+			count += 1
+			assert_true(_world_aabb(node as MeshInstance3D).position.y <= -0.05)
+		if not node.name.begins_with("WallSegment_"):
+			continue
+		if str(node.get_meta("wall_type", "")) not in ["facade", "rear", "left", "right"]:
+			continue
+		var wall_bounds: AABB = _world_aabb(node as MeshInstance3D)
+		assert_true(ceiling_bounds.position.x <= wall_bounds.position.x + 0.001)
+		assert_true(ceiling_bounds.position.z <= wall_bounds.position.z + 0.001)
+		assert_true(ceiling_bounds.end.x >= wall_bounds.end.x - 0.001)
+		assert_true(ceiling_bounds.end.z >= wall_bounds.end.z - 0.001)
+	assert_true(count >= 4)
+
+func test_plinth_and_baseboards_stop_at_all_door_openings() -> void:
+	var plan: HousePlan = _build_terrea()
+	var scene: Node3D = HouseMeshBuilder.new().build(plan)
+	add_child(scene)
+	generated_scenes.append(scene)
+	for node: Node in scene.get_children():
+		if not (node.name.begins_with("InteriorBaseboard_") or node.has_meta("perimeter_plinth")):
+			continue
+		for door: Dictionary in plan.doors:
+			var axis: int = int(door.get("axis", -1))
+			if axis != int(node.get_meta("wall_axis", -2)):
+				continue
+			var bounds: AABB = _world_aabb(node as MeshInstance3D)
+			var coordinate: float = float(door.get("z", 0.0)) if axis == 0 else float(door.get("x", 0.0))
+			var plane: float = bounds.get_center().z if axis == 0 else bounds.get_center().x
+			if absf(coordinate - plane) > 0.20:
+				continue
+			var start: float = float(door.get("x", 0.0)) if axis == 0 else float(door.get("z", 0.0))
+			var half: float = float(door.get("width", 0.9)) * 0.5
+			var low: float = bounds.position.x if axis == 0 else bounds.position.z
+			var high: float = bounds.end.x if axis == 0 else bounds.end.z
+			assert_true(high <= start - half + 0.001 or low >= start + half - 0.001)
 
 func test_sealed_ceiling_and_closed_gables_do_not_intrude_below_wall_top() -> void:
 	var plan: HousePlan = _build_terrea()

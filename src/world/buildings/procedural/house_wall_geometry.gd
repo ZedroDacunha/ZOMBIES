@@ -13,7 +13,31 @@ static func wall_thickness(wall: Dictionary) -> float:
 		return 0.15
 	if wall_type in ["facade", "rear", "left", "right"]:
 		return 0.20
-	return float(wall.get("depth", 0.2)) if wall_axis(wall) == 0 else float(wall.get("width", 0.2))
+	return 0.20
+
+## As paredes laterais terminam nas faces internas da fachada e dos fundos.
+## Assim, as faces de canto pertencem a um único sólido.
+static func wall_span(wall: Dictionary, walls: Array) -> Vector2:
+	var start: float = u_start(wall)
+	var finish: float = start + u_length(wall)
+	if str(wall.get("type", "")) not in ["left", "right"]:
+		return Vector2(start, finish)
+	for other: Dictionary in walls:
+		var kind: String = str(other.get("type", ""))
+		if kind not in ["facade", "rear"] or wall_axis(other) != 0:
+			continue
+		var side_x: float = float(wall.get("x", 0.0))
+		var other_x: float = float(other.get("x", 0.0))
+		var other_end: float = other_x + float(other.get("width", 0.0))
+		if side_x < other_x - 0.001 or side_x > other_end + 0.001:
+			continue
+		var plane: float = wall_plane(other)
+		var half: float = wall_thickness(other) * 0.5
+		if kind == "facade":
+			start = maxf(start, plane + half)
+		else:
+			finish = minf(finish, plane - half)
+	return Vector2(start, maxf(start, finish))
 
 static func wall_plane(wall: Dictionary) -> float:
 	if wall_axis(wall) == 0:
@@ -91,8 +115,12 @@ static func place_box_from_bounds(
 	var instance := MeshInstance3D.new()
 	instance.name = node_name
 	if metric_uv and face_materials.size() == 6:
+		# As faces de fechamento pertencem à mesma alvenaria da face interna.
+		var masonry_faces: Array = face_materials.duplicate()
+		for face_index: int in range(2, 6):
+			masonry_faces[face_index] = face_materials[1]
 		instance.mesh = _create_metric_box_mesh_with_face_materials(
-			wall, u_min, u_max, y_min, y_max, n_min, n_max, center, face_materials
+			wall, u_min, u_max, y_min, y_max, n_min, n_max, center, masonry_faces
 		)
 	elif metric_uv:
 		instance.mesh = _create_metric_box_mesh(wall, u_min, u_max, y_min, y_max, n_min, n_max, center)
@@ -311,7 +339,8 @@ static func _append_metric_quad(
 ) -> void:
 	var order: Array[int] = [0, 1, 2, 0, 2, 3]
 	var geometric_normal: Vector3 = (points[1] - points[0]).cross(points[2] - points[0]).normalized()
-	if geometric_normal.dot(desired_normal) < 0.0:
+	# Godot considera a ordem horária como a face frontal.
+	if geometric_normal.dot(desired_normal) > 0.0:
 		order = [0, 3, 2, 0, 2, 1]
 	for point_index: int in order:
 		surface.set_normal(desired_normal)

@@ -11,6 +11,14 @@ extends "res://addons/gut/test.gd"
 
 var scene: HouseTestScene
 
+func test_house_wall_segments_have_six_closed_faces() -> void:
+	var count: int = 0
+	for candidate: Node in scene.house_node.find_children("WallSegment_*", "MeshInstance3D", true, false):
+		var segment := candidate as MeshInstance3D
+		assert_eq(segment.mesh.get_surface_count(), 6)
+		count += 1
+	assert_true(count > 0)
+
 func before_each() -> void:
 	scene = HouseTestScene.new()
 	scene.house_seed = 42
