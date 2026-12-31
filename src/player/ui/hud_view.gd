@@ -146,11 +146,6 @@ func _build_interface() -> void:
 	if mobile_controls_visible:
 		hint.text = "Arraste o lado direito para olhar"
 		hint.offset_right = 360.0
-		vitals_anchor.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-		vitals_anchor.offset_left = 16.0
-		vitals_anchor.offset_top = 42.0
-		vitals_anchor.offset_right = 224.0
-		vitals_anchor.offset_bottom = 98.0
 		_build_mobile_controls(root)
 
 	crosshair = Label.new()
@@ -176,6 +171,12 @@ func _build_interface() -> void:
 	vitals_anchor.offset_bottom = -14.0
 	vitals_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(vitals_anchor)
+	if mobile_controls_visible:
+		vitals_anchor.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		vitals_anchor.offset_left = 16.0
+		vitals_anchor.offset_top = 42.0
+		vitals_anchor.offset_right = 224.0
+		vitals_anchor.offset_bottom = 98.0
 
 	var vitals := VBoxContainer.new()
 	vitals.add_theme_constant_override("separation", 5)
