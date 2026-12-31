@@ -349,18 +349,23 @@ func _build_doors(root: Node3D, plan: HousePlan) -> void:
 		pivot.set_locked(false)
 		pivot.set_open(false)
 
+		# Madeira de nogueira escurecida; mantém a textura procedural da madeira.
+		var door_surface_material := wood_material.duplicate() as StandardMaterial3D
+		door_surface_material.albedo_color = Color(0.24, 0.115, 0.050, 1.0)
+		door_surface_material.roughness = 0.82
+
 		# Folha de madeira com folga de 4 mm, encaixada entre os montantes.
 		var leaf := HouseWallGeometry.place_local_box_from_bounds(
 			pivot, "DoorLeaf", wall, hinge_u, floor_offset, 0.0,
 			leaf_u_min, leaf_u_max, leaf_y_min, leaf_y_max,
-			-inward_depth * 0.5, inward_depth * 0.5, wood_material
+			-inward_depth * 0.5, inward_depth * 0.5, door_surface_material
 		)
 		if leaf != null:
 			leaf.set_meta("door_uuid", uuid)
 			leaf.set_meta("leaf_width", leaf_width)
 			leaf.set_meta("leaf_height", leaf_height)
 
-		_build_door_panels(pivot, wall, hinge_u, floor_offset, leaf_u_min, leaf_u_max, leaf_y_min, leaf_y_max, inward_depth)
+		_build_door_panels(pivot, wall, hinge_u, floor_offset, leaf_u_min, leaf_u_max, leaf_y_min, leaf_y_max, inward_depth, door_surface_material)
 		_build_door_hardware(pivot, wall, hinge_u, floor_offset, leaf_u_min, leaf_u_max, leaf_y_min, leaf_y_max, inward_depth)
 
 		var door_body := AnimatableBody3D.new()
@@ -422,23 +427,26 @@ func _build_door_static_frame(
 	frame_width: float
 ) -> void:
 	var wall_t: float = HouseWallGeometry.wall_thickness(wall)
+	var frame_material := wood_material.duplicate() as StandardMaterial3D
+	frame_material.albedo_color = Color(0.19, 0.085, 0.038, 1.0)
+	frame_material.roughness = 0.84
 	var frame_n_min: float = -wall_t * 0.5
 	var frame_n_max: float = wall_t * 0.5
 	HouseWallGeometry.place_box_from_bounds(
 		root, "DoorFrameLeft_%s" % uuid, wall,
 		u_min, u_min + frame_width, floor_y, floor_y + height - frame_width,
-		frame_n_min, frame_n_max, wood_material
+		frame_n_min, frame_n_max, frame_material
 	)
 	HouseWallGeometry.place_box_from_bounds(
 		root, "DoorFrameRight_%s" % uuid, wall,
 		u_max - frame_width, u_max, floor_y, floor_y + height - frame_width,
-		frame_n_min, frame_n_max, wood_material
+		frame_n_min, frame_n_max, frame_material
 	)
 	# Verga simétrica: centralizada e prolongada pela largura do frame em cada lado.
 	var header := HouseWallGeometry.place_box_from_bounds(
 		root, "DoorFrameHeader_%s" % uuid, wall,
 		u_min - frame_width, u_max + frame_width, floor_y + height - frame_width, floor_y + height,
-		frame_n_min, frame_n_max, wood_material
+		frame_n_min, frame_n_max, frame_material
 	)
 	if header != null:
 		header.set_meta("opening_center_u", (u_min + u_max) * 0.5)
@@ -476,12 +484,20 @@ func _build_door_panels(
 	leaf_u_max: float,
 	leaf_y_min: float,
 	leaf_y_max: float,
-	leaf_depth: float
+	leaf_depth: float,
+	door_surface_material: StandardMaterial3D
 ) -> void:
-	# Madeira escurecida com seis painéis em relevo.
-	var panel_material := wood_material.duplicate() as StandardMaterial3D
-	panel_material.albedo_color = Color(0.30, 0.16, 0.085, 1.0)
-	panel_material.roughness = 0.72
+	# Painéis com duas tonalidades e bordas mais escuras para simular rebaixo.
+	var panel_material := door_surface_material.duplicate() as StandardMaterial3D
+	panel_material.albedo_color = Color(0.31, 0.155, 0.070, 1.0)
+	panel_material.roughness = 0.78
+	var panel_inset_material := door_surface_material.duplicate() as StandardMaterial3D
+	panel_inset_material.albedo_color = Color(0.36, 0.19, 0.088, 1.0)
+	panel_inset_material.roughness = 0.86
+	var panel_trim_material := door_surface_material.duplicate() as StandardMaterial3D
+	panel_trim_material.albedo_color = Color(0.15, 0.065, 0.028, 1.0)
+	panel_trim_material.roughness = 0.88
+
 	var panel_count_columns: int = 2
 	var panel_count_rows: int = 3
 	var horizontal_margin: float = 0.075
@@ -492,9 +508,11 @@ func _build_door_panels(
 	var usable_height: float = leaf_y_max - leaf_y_min - vertical_margin * 2.0 - row_gap * 2.0
 	var panel_width: float = usable_width / float(panel_count_columns)
 	var panel_height: float = usable_height / float(panel_count_rows)
+	var local_u_sign: float = HouseWallGeometry.local_u_sign(wall)
+
 	for face_index: int in 2:
-		# Relevo afastado 2 mm da face da folha para evitar superfícies coplanares.
-		var face_n: float = leaf_depth * 0.5 + 0.005 if face_index == 0 else -leaf_depth * 0.5 - 0.005
+		var face_sign: float = 1.0 if face_index == 0 else -1.0
+		var face_n: float = face_sign * (leaf_depth * 0.5 + 0.005)
 		var face_n_min: float = face_n - 0.003
 		var face_n_max: float = face_n + 0.003
 		for row_index: int in panel_count_rows:
@@ -511,21 +529,36 @@ func _build_door_panels(
 					panel_bottom + 0.012, panel_top - 0.012,
 					face_n_min, face_n_max, panel_material
 				)
+				# Face central ligeiramente avançada: cria leitura de painel entalhado.
+				HouseWallGeometry.place_local_box_from_bounds(
+					pivot,
+					"DoorPanelInset_%d_%d_%d" % [face_index, row_index, column_index],
+					wall, hinge_u, floor_y, 0.0,
+					panel_u_min + 0.045, panel_u_max - 0.045,
+					panel_bottom + 0.045, panel_top - 0.045,
+					face_n_min + face_sign * 0.004, face_n_max + face_sign * 0.004,
+					panel_inset_material
+				)
 				_add_door_panel_moulding(
 					pivot, wall, hinge_u, floor_y,
 					panel_u_min, panel_u_max, panel_bottom, panel_top,
 					face_n_min, face_n_max,
-					"DoorPanelTrim_%d_%d_%d" % [face_index, row_index, column_index]
+					"DoorPanelTrim_%d_%d_%d" % [face_index, row_index, column_index],
+					panel_trim_material
 				)
 
-
-	# Chapa inferior de proteção contra lama, chutes e desgaste.
+	# Chapa metálica inferior com quatro parafusos redondos.
 	var kickplate_material := metal_material.duplicate() as StandardMaterial3D
 	kickplate_material.albedo_color = Color(0.24, 0.25, 0.26, 1.0)
 	kickplate_material.metallic = 0.72
-	kickplate_material.roughness = 0.38
+	kickplate_material.roughness = 0.48
 	var kickplate_width: float = minf(leaf_u_max - leaf_u_min - 0.16, 0.68)
 	var kickplate_center: float = (leaf_u_min + leaf_u_max) * 0.5
+	var rivet_mesh := CylinderMesh.new()
+	rivet_mesh.top_radius = 0.006
+	rivet_mesh.bottom_radius = 0.006
+	rivet_mesh.height = 0.004
+	rivet_mesh.radial_segments = 10
 	for face_index: int in 2:
 		var face_sign: float = 1.0 if face_index == 0 else -1.0
 		var face_n: float = face_sign * (leaf_depth * 0.5 + 0.010)
@@ -535,34 +568,61 @@ func _build_door_panels(
 			leaf_y_min + 0.035, leaf_y_min + 0.145,
 			face_n - 0.003, face_n + 0.003, kickplate_material
 		)
-		for rivet_index: int in 2:
-			var rivet_u: float = kickplate_center + (-1.0 if rivet_index == 0 else 1.0) * (kickplate_width * 0.5 - 0.025)
-			HouseWallGeometry.place_local_box_from_bounds(
-				pivot, "DoorKickPlateRivet_%d_%d" % [face_index, rivet_index],
-				wall, hinge_u, floor_y, 0.0,
-				rivet_u - 0.006, rivet_u + 0.006,
-				leaf_y_min + 0.082, leaf_y_min + 0.094,
-				face_n + face_sign * 0.004, face_n + face_sign * 0.008, metal_material
+		for rivet_index: int in 4:
+			var rivet_u: float = kickplate_center + (-1.0 if rivet_index % 2 == 0 else 1.0) * (kickplate_width * 0.5 - 0.025)
+			var rivet_y: float = leaf_y_min + (0.055 if rivet_index < 2 else 0.125)
+			var rivet := MeshInstance3D.new()
+			rivet.name = "DoorKickPlateRivet_%d_%d" % [face_index, rivet_index]
+			rivet.mesh = rivet_mesh
+			rivet.rotation.x = PI * 0.5
+			rivet.position = Vector3(
+				local_u_sign * (rivet_u - hinge_u),
+				rivet_y - floor_y,
+				-face_n - face_sign * 0.005
 			)
+			rivet.material_override = metal_material
+			pivot.add_child(rivet)
 
-	# Olho mágico com aro e lente escura nas duas faces.
+	# Olho mágico circular em metal escovado, com lente escura nas duas faces.
 	var viewer_u: float = (leaf_u_min + leaf_u_max) * 0.5
 	var viewer_y: float = minf(leaf_y_max - 0.22, floor_y + 1.52)
+	var viewer_ring_mesh := CylinderMesh.new()
+	viewer_ring_mesh.top_radius = 0.026
+	viewer_ring_mesh.bottom_radius = 0.026
+	viewer_ring_mesh.height = 0.008
+	viewer_ring_mesh.radial_segments = 20
+	var viewer_lens_mesh := CylinderMesh.new()
+	viewer_lens_mesh.top_radius = 0.014
+	viewer_lens_mesh.bottom_radius = 0.014
+	viewer_lens_mesh.height = 0.004
+	viewer_lens_mesh.radial_segments = 20
+	var viewer_lens_material := _make_material(Color(0.012, 0.020, 0.028, 1.0), 0.16)
+	viewer_lens_material.metallic = 0.18
 	for face_index: int in 2:
 		var face_sign: float = 1.0 if face_index == 0 else -1.0
 		var face_n: float = face_sign * (leaf_depth * 0.5 + 0.010)
-		HouseWallGeometry.place_local_box_from_bounds(
-			pivot, "DoorViewerBezel_%d" % face_index, wall, hinge_u, floor_y, 0.0,
-			viewer_u - 0.025, viewer_u + 0.025,
-			viewer_y - 0.025, viewer_y + 0.025,
-			face_n - 0.004, face_n + 0.004, metal_material
+		var viewer_ring := MeshInstance3D.new()
+		viewer_ring.name = "DoorViewerBezel_%d" % face_index
+		viewer_ring.mesh = viewer_ring_mesh
+		viewer_ring.rotation.x = PI * 0.5
+		viewer_ring.position = Vector3(
+			local_u_sign * (viewer_u - hinge_u),
+			viewer_y - floor_y,
+			-face_n - face_sign * 0.004
 		)
-		HouseWallGeometry.place_local_box_from_bounds(
-			pivot, "DoorViewerLens_%d" % face_index, wall, hinge_u, floor_y, 0.0,
-			viewer_u - 0.012, viewer_u + 0.012,
-			viewer_y - 0.012, viewer_y + 0.012,
-			face_n + face_sign * 0.005, face_n + face_sign * 0.008, glass_material
+		viewer_ring.material_override = metal_material
+		pivot.add_child(viewer_ring)
+		var viewer_lens := MeshInstance3D.new()
+		viewer_lens.name = "DoorViewerLens_%d" % face_index
+		viewer_lens.mesh = viewer_lens_mesh
+		viewer_lens.rotation.x = PI * 0.5
+		viewer_lens.position = Vector3(
+			local_u_sign * (viewer_u - hinge_u),
+			viewer_y - floor_y,
+			-face_n - face_sign * 0.010
 		)
+		viewer_lens.material_override = viewer_lens_material
+		pivot.add_child(viewer_lens)
 
 func _add_door_panel_moulding(
 	pivot: ProceduralDoor,
@@ -575,10 +635,10 @@ func _add_door_panel_moulding(
 	y_max: float,
 	n_min: float,
 	n_max: float,
-	prefix: String
+	prefix: String,
+	moulding_material: Material
 ) -> void:
 	var moulding_width: float = 0.012
-	var moulding_material := wood_material
 	for side_index: int in 2:
 		var side_u: float = u_min if side_index == 0 else u_max - moulding_width
 		var depth_offset: float = 0.002 if n_min > 0.0 else -0.002
@@ -634,6 +694,11 @@ func _build_door_hardware(
 	var u_sign: float = HouseWallGeometry.local_u_sign(wall)
 	var handle_u: float = leaf_u_max - 0.085 if u_sign > 0.0 else leaf_u_min + 0.085
 	var handle_y: float = floor_y + 1.00
+	var handle_rosette_mesh := CylinderMesh.new()
+	handle_rosette_mesh.top_radius = 0.028
+	handle_rosette_mesh.bottom_radius = 0.028
+	handle_rosette_mesh.height = 0.008
+	handle_rosette_mesh.radial_segments = 16
 	for face_index: int in 2:
 		var face_n: float = leaf_depth * 0.5 + 0.006 if face_index == 0 else -leaf_depth * 0.5 - 0.006
 		HouseWallGeometry.place_local_box_from_bounds(
@@ -643,6 +708,17 @@ func _build_door_hardware(
 			handle_y - 0.085, handle_y + 0.085,
 			face_n - 0.004, face_n + 0.004, metal_material
 		)
+		var handle_rosette := MeshInstance3D.new()
+		handle_rosette.name = "DoorHandleRosette_%d" % face_index
+		handle_rosette.mesh = handle_rosette_mesh
+		handle_rosette.rotation.x = PI * 0.5
+		handle_rosette.position = Vector3(
+			HouseWallGeometry.local_u_sign(wall) * (handle_u - hinge_u),
+			handle_y - floor_y,
+			-face_n - (1.0 if face_index == 0 else -1.0) * 0.004
+		)
+		handle_rosette.material_override = metal_material
+		pivot.add_child(handle_rosette)
 		var lever_mesh := CylinderMesh.new()
 		lever_mesh.top_radius = 0.009
 		lever_mesh.bottom_radius = 0.009
