@@ -96,7 +96,7 @@ static func place_box_from_bounds(
 		box.size = size
 		instance.mesh = box
 	instance.position = center
-	instance.material_override = material
+	instance.material_override = material if not (metric_uv and face_materials.size() == 6) else null
 	_set_bounds_metadata(instance, wall, u_min, u_max, y_min, y_max, n_min, n_max)
 	parent.add_child(instance)
 
