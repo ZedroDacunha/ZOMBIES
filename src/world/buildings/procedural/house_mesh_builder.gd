@@ -239,12 +239,17 @@ func _add_wall_segment(root: Node3D, wall: Dictionary, axis: int, start: float, 
 	if finish - start <= 0.001 or top - bottom <= 0.001:
 		return
 	var thickness: float = HouseWallGeometry.wall_thickness(wall)
+	# Pequena sobreposição nas extremidades elimina frestas de iluminação entre
+	# segmentos e encontros em L/T. O avanço fica sob os montantes/vergas dos vãos.
+	const CORNER_JOIN_OVERLAP: float = 0.012
+	var joined_start: float = start - CORNER_JOIN_OVERLAP
+	var joined_finish: float = finish + CORNER_JOIN_OVERLAP
 	HouseWallGeometry.place_box_from_bounds(
 		root,
 		"WallSegment_%03d" % root.get_child_count(),
 		wall,
-		start,
-		finish,
+		joined_start,
+		joined_finish,
 		bottom,
 		top,
 		-thickness * 0.5,
