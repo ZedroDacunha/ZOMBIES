@@ -72,7 +72,8 @@ static func place_box_from_bounds(
 	n_max: float,
 	material: Material,
 	with_collision: bool = false,
-	metric_uv: bool = false
+	metric_uv: bool = false,
+	face_materials: Array = []
 ) -> MeshInstance3D:
 	if u_max - u_min <= 0.001 or y_max - y_min <= 0.001 or n_max - n_min <= 0.001:
 		return null
@@ -84,14 +85,18 @@ static func place_box_from_bounds(
 
 	var instance := MeshInstance3D.new()
 	instance.name = node_name
-	if metric_uv:
+	if metric_uv and face_materials.size() == 6:
+		instance.mesh = _create_metric_box_mesh_with_face_materials(
+			wall, u_min, u_max, y_min, y_max, n_min, n_max, center, face_materials
+		)
+	elif metric_uv:
 		instance.mesh = _create_metric_box_mesh(wall, u_min, u_max, y_min, y_max, n_min, n_max, center)
 	else:
 		var box := BoxMesh.new()
 		box.size = size
 		instance.mesh = box
 	instance.position = center
-	instance.material_override = material
+	instance.material_override = material if not (metric_uv and face_materials.size() == 6) else null
 	_set_bounds_metadata(instance, wall, u_min, u_max, y_min, y_max, n_min, n_max)
 	parent.add_child(instance)
 
@@ -181,6 +186,80 @@ static func _set_bounds_metadata(
 	node.set_meta("wall_y_max", y_max)
 	node.set_meta("wall_n_min", n_min)
 	node.set_meta("wall_n_max", n_max)
+
+static func _create_metric_box_mesh_with_face_materials(
+	wall: Dictionary,
+	u_min: float,
+	u_max: float,
+	y_min: float,
+	y_max: float,
+	n_min: float,
+	n_max: float,
+	center: Vector3,
+	face_materials: Array
+) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var outward: Vector3 = outward_normal(wall)
+	var u_normal: Vector3 = u_direction(wall)
+
+	_append_metric_face(
+		mesh, wall, center,
+		[to_world(wall, u_min, y_min, n_max), to_world(wall, u_max, y_min, n_max), to_world(wall, u_max, y_max, n_max), to_world(wall, u_min, y_max, n_max)],
+		[Vector2(u_min, y_min), Vector2(u_max, y_min), Vector2(u_max, y_max), Vector2(u_min, y_max)],
+		outward, face_materials[0] as Material
+	)
+	_append_metric_face(
+		mesh, wall, center,
+		[to_world(wall, u_min, y_min, n_min), to_world(wall, u_max, y_min, n_min), to_world(wall, u_max, y_max, n_min), to_world(wall, u_min, y_max, n_min)],
+		[Vector2(u_min, y_min), Vector2(u_max, y_min), Vector2(u_max, y_max), Vector2(u_min, y_max)],
+		-outward, face_materials[1] as Material
+	)
+	_append_metric_face(
+		mesh, wall, center,
+		[to_world(wall, u_min, y_min, n_min), to_world(wall, u_min, y_min, n_max), to_world(wall, u_min, y_max, n_max), to_world(wall, u_min, y_max, n_min)],
+		[Vector2(n_min, y_min), Vector2(n_max, y_min), Vector2(n_max, y_max), Vector2(n_min, y_max)],
+		-u_normal, face_materials[2] as Material
+	)
+	_append_metric_face(
+		mesh, wall, center,
+		[to_world(wall, u_max, y_min, n_min), to_world(wall, u_max, y_min, n_max), to_world(wall, u_max, y_max, n_max), to_world(wall, u_max, y_max, n_min)],
+		[Vector2(n_min, y_min), Vector2(n_max, y_min), Vector2(n_max, y_max), Vector2(n_min, y_max)],
+		u_normal, face_materials[3] as Material
+	)
+	_append_metric_face(
+		mesh, wall, center,
+		[to_world(wall, u_min, y_min, n_min), to_world(wall, u_max, y_min, n_min), to_world(wall, u_max, y_min, n_max), to_world(wall, u_min, y_min, n_max)],
+		[Vector2(u_min, n_min), Vector2(u_max, n_min), Vector2(u_max, n_max), Vector2(u_min, n_max)],
+		Vector3.DOWN, face_materials[4] as Material
+	)
+	_append_metric_face(
+		mesh, wall, center,
+		[to_world(wall, u_min, y_max, n_min), to_world(wall, u_max, y_max, n_min), to_world(wall, u_max, y_max, n_max), to_world(wall, u_min, y_max, n_max)],
+		[Vector2(u_min, n_min), Vector2(u_max, n_min), Vector2(u_max, n_max), Vector2(u_min, n_max)],
+		Vector3.UP, face_materials[5] as Material
+	)
+	return mesh
+
+
+static func _append_metric_face(
+	mesh: ArrayMesh,
+	wall: Dictionary,
+	center: Vector3,
+	points: Array[Vector3],
+	uvs: Array[Vector2],
+	desired_normal: Vector3,
+	material: Material
+) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_metric_quad(surface, wall, center, points, uvs, desired_normal)
+	var face_mesh: ArrayMesh = surface.commit()
+	if face_mesh == null or face_mesh.get_surface_count() == 0:
+		return
+	var surface_index: int = mesh.get_surface_count()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, face_mesh.surface_get_arrays(0))
+	mesh.surface_set_material(surface_index, material)
+
 
 static func _create_metric_box_mesh(
 	wall: Dictionary,

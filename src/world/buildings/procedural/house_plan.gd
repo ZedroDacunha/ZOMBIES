@@ -35,7 +35,7 @@ var floor_height: float = 2.90
 var inner_wall_thickness: float = 0.15
 
 ## Espessura das paredes externas/muros em metros (0.20).
-var outer_wall_thickness: float = 0.30
+var outer_wall_thickness: float = 0.20
 
 ## Altura do muro frontal em metros (para casa térrea com muro alto).
 var front_wall_height: float = 2.20

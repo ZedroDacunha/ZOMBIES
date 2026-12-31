@@ -535,11 +535,11 @@ func test_entry_ramp_and_threshold_form_a_walkable_route() -> void:
 	assert_not_null(threshold_box)
 	assert_not_null(threshold_base)
 	assert_not_null(base_collision)
-	assert_almost_eq(threshold.position.z, 3.20, 0.001)
+	assert_almost_eq(threshold.position.z, 3.15, 0.001)
 	assert_almost_eq(threshold.position.y, 0.129, 0.001)
 	assert_almost_eq(threshold_box.size.x, 0.96, 0.001)
 	assert_almost_eq(threshold_box.size.y, 0.022, 0.001)
-	assert_almost_eq(threshold_box.size.z, 0.60, 0.001)
+	assert_almost_eq(threshold_box.size.z, 0.50, 0.001)
 	var base_box := threshold_base.mesh as BoxMesh
 	assert_almost_eq(base_box.size.y, 0.234, 0.001)
 	assert_almost_eq(threshold_base.position.y, 0.017, 0.001)
