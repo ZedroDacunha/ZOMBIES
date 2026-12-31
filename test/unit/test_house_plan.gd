@@ -566,13 +566,17 @@ func test_metric_wall_segments_keep_world_meter_uvs() -> void:
 			break
 	assert_not_null(selected)
 	assert_true(selected.mesh is ArrayMesh)
-	var arrays: Array = (selected.mesh as ArrayMesh).surface_get_arrays(0)
-	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	assert_true(uvs.size() >= 24)
+	var mesh: ArrayMesh = selected.mesh as ArrayMesh
+	var total_uv_count: int = 0
+	for surface_index: int in mesh.get_surface_count():
+		var surface_arrays: Array = mesh.surface_get_arrays(surface_index)
+		var surface_uvs: PackedVector2Array = surface_arrays[Mesh.ARRAY_TEX_UV]
+		total_uv_count += surface_uvs.size()
+	assert_true(total_uv_count >= 24)
 	var min_u: float = INF
 	var max_u: float = -INF
-	for surface_index: int in (selected.mesh as ArrayMesh).get_surface_count():
-		var surface_arrays: Array = (selected.mesh as ArrayMesh).surface_get_arrays(surface_index)
+	for surface_index: int in mesh.get_surface_count():
+		var surface_arrays: Array = mesh.surface_get_arrays(surface_index)
 		var surface_uvs: PackedVector2Array = surface_arrays[Mesh.ARRAY_TEX_UV]
 		for uv: Vector2 in surface_uvs:
 			min_u = minf(min_u, uv.x)
@@ -985,6 +989,47 @@ func test_sealed_ceiling_and_closed_gables_do_not_intrude_below_wall_top() -> vo
 		for vertex: Vector3 in vertices:
 			var world_vertex: Vector3 = gable.global_transform * vertex
 			assert_true(world_vertex.y >= plan.floor_height - 0.001)
+
+	# Verifica os vértices reais dos elementos de cobertura, incluindo as
+	# instâncias de telhas, somente quando estão dentro do volume útil interno.
+	var interior_min_x: float = 0.4
+	var interior_max_x: float = plan.lot_width - 0.4
+	var interior_min_z: float = 3.4
+	var interior_max_z: float = plan.lot_depth - 0.4
+	for candidate: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		var roof_mesh_instance := candidate as MeshInstance3D
+		if not (
+			roof_mesh_instance.name.begins_with("RoofUnderlay")
+			or roof_mesh_instance.name.begins_with("RoofRidge")
+			or roof_mesh_instance.name.begins_with("RoofFascia")
+			or roof_mesh_instance.name.begins_with("RoofGutter")
+		):
+			continue
+		var roof_mesh: Mesh = roof_mesh_instance.mesh
+		for surface_index: int in roof_mesh.get_surface_count():
+			var roof_arrays: Array = roof_mesh.surface_get_arrays(surface_index)
+			var roof_vertices: PackedVector3Array = roof_arrays[Mesh.ARRAY_VERTEX]
+			for local_vertex: Vector3 in roof_vertices:
+				var world_vertex: Vector3 = roof_mesh_instance.global_transform * local_vertex
+				if (
+					world_vertex.x >= interior_min_x and world_vertex.x <= interior_max_x
+					and world_vertex.z >= interior_min_z and world_vertex.z <= interior_max_z
+				):
+					assert_true(world_vertex.y >= plan.floor_height - 0.001, "Cobertura invadiu o pé-direito: %s" % roof_mesh_instance.name)
+	var tile_instances := scene.get_node("RoofTilesLeft") as MultiMeshInstance3D
+	assert_not_null(tile_instances)
+	var tile_multimesh: MultiMesh = tile_instances.multimesh
+	var tile_arrays: Array = tile_multimesh.mesh.surface_get_arrays(0)
+	var tile_vertices: PackedVector3Array = tile_arrays[Mesh.ARRAY_VERTEX]
+	for instance_index: int in tile_multimesh.instance_count:
+		var instance_transform: Transform3D = tile_multimesh.get_instance_transform(instance_index)
+		for tile_vertex: Vector3 in tile_vertices:
+			var world_tile_vertex: Vector3 = tile_instances.global_transform * instance_transform * tile_vertex
+			if (
+				world_tile_vertex.x >= interior_min_x and world_tile_vertex.x <= interior_max_x
+				and world_tile_vertex.z >= interior_min_z and world_tile_vertex.z <= interior_max_z
+			):
+				assert_true(world_tile_vertex.y >= plan.floor_height - 0.001, "Telha invadiu o pé-direito")
 
 
 func test_all_exterior_and_boundary_walls_use_twenty_centimeter_thickness() -> void:
