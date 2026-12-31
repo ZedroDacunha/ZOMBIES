@@ -169,10 +169,12 @@ func _build_gable(
 	root.add_child(instance)
 
 
-func _append_gable_face(surface: SurfaceTool, face_points: Array[Vector3], volume_center: Vector3) -> void:
+func _append_gable_face(surface: SurfaceTool, face_points: Array, volume_center: Vector3) -> void:
 	if face_points.size() < 3:
 		return
-	var points: Array[Vector3] = face_points.duplicate()
+	var points: Array[Vector3] = []
+	for face_point: Vector3 in face_points:
+		points.append(face_point)
 	var face_center := Vector3.ZERO
 	for point: Vector3 in points:
 		face_center += point
