@@ -478,8 +478,10 @@ func _build_door_panels(
 	leaf_y_max: float,
 	leaf_depth: float
 ) -> void:
+	# Madeira escurecida com seis painéis em relevo.
 	var panel_material := wood_material.duplicate() as StandardMaterial3D
-	panel_material.albedo_color = Color(0.72, 0.66, 0.56, 1.0)
+	panel_material.albedo_color = Color(0.30, 0.16, 0.085, 1.0)
+	panel_material.roughness = 0.72
 	var panel_count_columns: int = 2
 	var panel_count_rows: int = 3
 	var horizontal_margin: float = 0.075
@@ -515,6 +517,50 @@ func _build_door_panels(
 					face_n_min, face_n_max,
 					"DoorPanelTrim_%d_%d_%d" % [face_index, row_index, column_index]
 				)
+
+
+	# Chapa inferior de proteção contra lama, chutes e desgaste.
+	var kickplate_material := metal_material.duplicate() as StandardMaterial3D
+	kickplate_material.albedo_color = Color(0.24, 0.25, 0.26, 1.0)
+	kickplate_material.metallic = 0.72
+	kickplate_material.roughness = 0.38
+	var kickplate_width: float = minf(leaf_u_max - leaf_u_min - 0.16, 0.68)
+	var kickplate_center: float = (leaf_u_min + leaf_u_max) * 0.5
+	for face_index: int in 2:
+		var face_n: float = leaf_depth * 0.5 + 0.010 if face_index == 0 else -leaf_depth * 0.5 - 0.010
+		HouseWallGeometry.place_local_box_from_bounds(
+			pivot, "DoorKickPlate_%d" % face_index, wall, hinge_u, floor_y, 0.0,
+			kickplate_center - kickplate_width * 0.5, kickplate_center + kickplate_width * 0.5,
+			leaf_y_min + 0.035, leaf_y_min + 0.145,
+			face_n - 0.003, face_n + 0.003, kickplate_material
+		)
+		for rivet_index: int in 2:
+			var rivet_u: float = kickplate_center + (-1.0 if rivet_index == 0 else 1.0) * (kickplate_width * 0.5 - 0.025)
+			HouseWallGeometry.place_local_box_from_bounds(
+				pivot, "DoorKickPlateRivet_%d_%d" % [face_index, rivet_index],
+				wall, hinge_u, floor_y, 0.0,
+				rivet_u - 0.006, rivet_u + 0.006,
+				leaf_y_min + 0.082, leaf_y_min + 0.094,
+				face_n + 0.004, face_n + 0.008, metal_material
+			)
+
+	# Olho mágico com aro e lente escura nas duas faces.
+	var viewer_u: float = (leaf_u_min + leaf_u_max) * 0.5
+	var viewer_y: float = minf(leaf_y_max - 0.22, floor_y + 1.52)
+	for face_index: int in 2:
+		var face_n: float = leaf_depth * 0.5 + 0.010 if face_index == 0 else -leaf_depth * 0.5 - 0.010
+		HouseWallGeometry.place_local_box_from_bounds(
+			pivot, "DoorViewerBezel_%d" % face_index, wall, hinge_u, floor_y, 0.0,
+			viewer_u - 0.025, viewer_u + 0.025,
+			viewer_y - 0.025, viewer_y + 0.025,
+			face_n - 0.004, face_n + 0.004, metal_material
+		)
+		HouseWallGeometry.place_local_box_from_bounds(
+			pivot, "DoorViewerLens_%d" % face_index, wall, hinge_u, floor_y, 0.0,
+			viewer_u - 0.012, viewer_u + 0.012,
+			viewer_y - 0.012, viewer_y + 0.012,
+			face_n + 0.005, face_n + 0.008, glass_material
+		)
 
 func _add_door_panel_moulding(
 	pivot: ProceduralDoor,
