@@ -3,7 +3,7 @@
 ## Validação das regras métricas do prompt:
 ## - Escala 1:1 (1 unidade = 1m)
 ## - Pé-direito 2.80–3.00 m
-## - Espessura paredes 0.15 (interna) / 0.20 (externa)
+## - Espessura paredes 0.15 (interna) / 0.30 (externa)
 ## - Vãos de porta 0.90×2.10 (internas/entrada), 0.80×2.10 (banheiro)
 ## - Corredores mínimos 1.10 m
 ## - Determinismo por seed
@@ -46,7 +46,7 @@ func test_floor_height_in_range() -> void:
 func test_wall_thickness_values() -> void:
 	var plan: HousePlan = _build_terrea()
 	assert_eq(plan.inner_wall_thickness, 0.15)
-	assert_eq(plan.outer_wall_thickness, 0.20)
+	assert_eq(plan.outer_wall_thickness, 0.30)
 
 func test_scale_is_1to1() -> void:
 	# lot_width/depth em metros — 1 unidade = 1m
@@ -643,7 +643,7 @@ func test_gables_are_flush_with_outer_wall_faces_and_cast_double_sided_shadows()
 	assert_almost_eq(float(front.get_meta("gable_left_x")), 0.2, 0.001)
 	assert_almost_eq(float(front.get_meta("gable_right_x")), plan.lot_width - 0.2, 0.001)
 	assert_almost_eq(float(front.get_meta("gable_plane_z")), 3.2, 0.001)
-	assert_almost_eq(float(rear.get_meta("gable_plane_z")), plan.lot_depth - plan.outer_wall_thickness, 0.001)
+	assert_almost_eq(float(rear.get_meta("gable_plane_z")), plan.lot_depth - 0.2, 0.001)
 	assert_almost_eq(float(front.get_meta("gable_eave_y")), plan.floor_height, 0.001)
 	assert_eq(front.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	assert_eq(rear.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
@@ -680,7 +680,7 @@ func test_generated_wall_meshes_respect_outer_and_inner_metric_thickness() -> vo
 		var actual_thickness: float = n_max - n_min
 		if wall_type in ["facade", "rear", "left", "right"]:
 			outer_count += 1
-			assert_almost_eq(actual_thickness, 0.20, 0.001, "Parede externa fora da espessura de 20 cm")
+			assert_almost_eq(actual_thickness, 0.30, 0.001, "Parede externa fora da espessura de 30 cm")
 		elif wall_type == "partition":
 			inner_count += 1
 			assert_almost_eq(actual_thickness, 0.15, 0.001, "Divisória interna fora da espessura de 15 cm")

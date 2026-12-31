@@ -454,9 +454,9 @@ func _build_door_static_frame(
 
 	# Alisares em relevo, com offset explícito nas duas faces da alvenaria.
 	var casing_width: float = 0.06
-	var casing_depth: float = 0.018
+	var casing_depth: float = 0.008
 	for face_index: int in 2:
-		var face_n: float = wall_t * 0.5 + 0.012 if face_index == 0 else -wall_t * 0.5 - 0.012
+		var face_n: float = wall_t * 0.5 + 0.002 if face_index == 0 else -wall_t * 0.5 - 0.002
 		var casing_n_min: float = face_n - casing_depth * 0.5
 		var casing_n_max: float = face_n + casing_depth * 0.5
 		var side_suffix: String = "Outer" if face_index == 0 else "Inner"
